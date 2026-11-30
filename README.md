@@ -32,7 +32,7 @@ Chaque bienvenue récompensée est écrite dans SHLogs, dans le fichier `bienven
 
 ## Plusieurs serveurs de jeu (SHNetwork)
 
-Sans SHNetwork, ou avec `reseau.actif: false`, rien ne change : chaque serveur annonce les joueurs qui arrivent pour la première fois chez lui et compte les accueils du jour dans `plugins/SHWelcome/compteurs.yml`.
+Sans SHNetwork, ou avec `reseau.actif: false`, chaque serveur annonce les joueurs qui arrivent pour la première fois chez lui et compte les accueils du jour dans `plugins/SHWelcome/compteurs.yml`.
 
 Avec SHNetwork, le plugin décide pour tout le réseau :
 
@@ -54,7 +54,7 @@ Tables dans la base du réseau, créées au démarrage si l'utilisateur a le dro
 
 | Permission | Description | Par défaut |
 |---|---|---|
-| `shwelcome.use` | Souhaiter la bienvenue (`/bienvenue`, alias `/b`). | Tous |
+| `shwelcome.use` | Souhaiter la bienvenue (`/bienvenue`, alias `/b`). | `true` |
 | `shwelcome.admin` | Toutes les sous-commandes de `/shwelcome`. | `op` |
 | `shwelcome.admin.reload` | `/shwelcome reload`. | `op` |
 
