@@ -36,6 +36,10 @@ messages_de_bienvenue:
 # après sa première connexion.
 cooldown_seconds: 60
 
+# Délai en ticks (20 ticks = 1 seconde) entre la première connexion d'un nouveau joueur et son annonce
+# cliquable aux autres joueurs.
+announce_delay_ticks: 10
+
 # Nombre maximum de bienvenues récompensées par joueur et par jour. Le compteur repart de zéro à minuit
 # (heure du serveur) et survit aux redémarrages : sans SHNetwork il est gardé dans compteurs.yml, avec SHNetwork
 # en base.
@@ -72,7 +76,7 @@ reseau:
   # Registre de la première connexion de chaque compte (colonnes name en minuscules et first_played)
   premiere-connexion:
     # Table du registre, préfixée par sa base
-    table: "minecraft.sh_track_firstseen"
+    table: "Global.sh_track_firstseen"
     # Un compte n'est un nouveau joueur que si sa première connexion au réseau date de moins de ce nombre de minutes.
     # Un compte plus ancien qui découvre un serveur n'est pas accueilli.
     duree-max-minutes: 60

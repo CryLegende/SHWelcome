@@ -5,7 +5,7 @@
 # Les codes couleur utilisent '&'.
 #
 # Variables :
-#   %player%    Pseudo du nouveau joueur (clickable_message, clickable_hover).
+#   %player%    Pseudo du nouveau joueur (clickable_message, clickable_hover, clickable_command).
 #   %limit%     Limite de bienvenues récompensées par jour (daily_limit_reached).
 #   %commands%  Sous-commandes autorisées (usage-line).
 #   %file%, %line%, %error%  Fichier, ligne et problème d'un YAML illisible (reload-failed).
@@ -17,6 +17,9 @@ clickable_message: "&3&l« &6Cliquez ici &fpour souhaiter le bienvenue à &6%pla
 
 # Texte affiché au survol du message cliquable.
 clickable_hover: "Cliquez pour accueillir %player%"
+
+# Commande lancée par le joueur qui clique sur le message cliquable.
+clickable_command: '/bienvenue "%player%"'
 
 # Aucun nouveau joueur à accueillir.
 no_new_players: "&7&l« &c&lSH &8&l» &7Aucun nouveau joueur à accueillir."

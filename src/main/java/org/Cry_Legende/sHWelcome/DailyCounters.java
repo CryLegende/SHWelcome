@@ -14,6 +14,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -103,7 +104,7 @@ final class DailyCounters {
     synchronized void save() throws IOException {
         rollOver();
         YamlConfiguration yaml = new YamlConfiguration();
-        yaml.options().header("Bienvenues récompensées par joueur depuis minuit. Géré par SHWelcome, ne pas modifier à la main.");
+        yaml.options().setHeader(List.of("Bienvenues récompensées par joueur depuis minuit. Géré par SHWelcome, ne pas modifier à la main."));
         yaml.set("jour", day.toString());
         for (Map.Entry<UUID, Integer> entry : counts.entrySet()) {
             yaml.set("accueils." + entry.getKey(), entry.getValue());

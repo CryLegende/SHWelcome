@@ -8,6 +8,7 @@ import org.Cry_Legende.sHWelcome.network.ShNetworkBus;
 import org.Cry_Legende.sHWelcome.network.WelcomeDatabase;
 import org.Cry_Legende.sHWelcome.utils.ActionLog;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -30,6 +31,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
     private final Map<String, NewPlayerEntry> newPlayers = new ConcurrentHashMap<>();
     // Sans SHNetwork : bienvenues du jour par joueur, gardées dans compteurs.yml et remises à zéro à minuit
     private DailyCounters counters;
+    private volatile YamlConfiguration config = new YamlConfiguration();
     private volatile FileConfiguration messages;
     // Non nul seulement avec SHNetwork : nouveau joueur décidé pour tout le réseau, accueils comptés en base
     private NetworkWelcome net;
@@ -38,8 +40,8 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-        loadMessages();
+        config = load("config.yml", "réglages");
+        messages = load("messages.yml", "textes");
         startNetworkSettings = networkSettings();
         getServer().getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTaskTimer(this, this::cleanupExpiredPlayers, 1200L, 1200L);
@@ -106,31 +108,40 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         }
     }
 
-    private void loadMessages() {
-        File file = new File(getDataFolder(), "messages.yml");
-        if (!file.exists()) {
-            saveResource("messages.yml", false);
-        }
-        YamlConfiguration loaded;
-        try {
-            loaded = ReloadException.read(file);
-        } catch (ReloadException e) {
-            getLogger().warning("messages.yml illisible, textes du jar utilisés : " + e.getMessage());
-            loaded = new YamlConfiguration();
-        }
-        applyMessages(loaded);
+    /** Réglages de config.yml, complétés par les options nouvelles du jar. */
+    @Override
+    public FileConfiguration getConfig() {
+        return config;
     }
 
-    /** Les clés absentes du fichier du serveur reprennent le texte du jar. */
-    private void applyMessages(YamlConfiguration loaded) {
-        try (InputStream in = getResource("messages.yml")) {
-            if (in != null) {
-                loaded.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+    /**
+     * Charge un fichier du dossier du plugin, complété par les options nouvelles du jar. Un fichier illisible au
+     * démarrage laisse les valeurs du jar.
+     */
+    private YamlConfiguration load(String name, String what) {
+        try {
+            return FichierConfig.charger(this, name);
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().warning(name + " illisible, " + what + " du jar utilisés : " + e.getMessage());
+            YamlConfiguration jar = new YamlConfiguration();
+            try (InputStream in = getResource(name)) {
+                if (in != null) {
+                    jar.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+                }
+            } catch (IOException | InvalidConfigurationException ex) {
+                getLogger().warning(name + " par défaut illisible : " + ex.getMessage());
             }
-        } catch (IOException e) {
-            getLogger().warning("messages.yml par défaut illisible : " + e.getMessage());
+            return jar;
         }
-        messages = loaded;
+    }
+
+    /** Relit un fichier déjà vérifié par {@link ReloadException#read} et y ajoute les options nouvelles du jar. */
+    private YamlConfiguration reload(String name) throws ReloadException {
+        try {
+            return FichierConfig.charger(this, name);
+        } catch (IOException | InvalidConfigurationException e) {
+            throw new ReloadException(name, 0, String.valueOf(e.getMessage()));
+        }
     }
 
     private Map<String, Object> networkSettings() {
@@ -144,18 +155,21 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
      * ne sont pas touchés.
      */
     void reloadFiles(CommandSender sender) {
+        YamlConfiguration loadedConfig;
         YamlConfiguration loadedMessages;
         try {
             ReloadException.read(new File(getDataFolder(), "config.yml"));
-            loadedMessages = ReloadException.read(new File(getDataFolder(), "messages.yml"));
+            ReloadException.read(new File(getDataFolder(), "messages.yml"));
+            loadedConfig = reload("config.yml");
+            loadedMessages = reload("messages.yml");
         } catch (ReloadException e) {
             getLogger().warning("Rechargement refusé, ancienne configuration conservée : " + e.getMessage());
             sender.sendMessage(color(message("reload-failed")
                 .replace("%file%", e.file()).replace("%line%", e.line()).replace("%error%", e.problem())));
             return;
         }
-        reloadConfig();
-        applyMessages(loadedMessages);
+        config = loadedConfig;
+        messages = loadedMessages;
         sender.sendMessage(color(message("reload")));
         if (!networkSettings().equals(startNetworkSettings)) {
             sender.sendMessage(color(message("reload-network")));
@@ -181,7 +195,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
                 return;
             }
             announce(name, uuid, System.currentTimeMillis());
-        }, 10L);
+        }, Math.max(0L, getConfig().getLong("announce_delay_ticks")));
     }
 
     /**
@@ -198,7 +212,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
         component.setClickEvent(new ClickEvent(
             ClickEvent.Action.RUN_COMMAND,
-            "/bienvenue \"" + newName + "\""
+            message("clickable_command").replace("%player%", newName)
         ));
 
         component.setHoverEvent(new HoverEvent(
