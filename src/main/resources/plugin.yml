@@ -1,7 +1,7 @@
 name: SHWelcome
 version: '${project.version}'
 main: org.Cry_Legende.sHWelcome.SHWelcome
-api-version: '1.20'
+api-version: '1.21'
 author: Cry_Legende
 description: "/bienvenue : souhaiter la bienvenue aux nouveaux joueurs contre une petite récompense."
 # SHNetwork est facultatif : sans lui, chaque serveur accueille ses propres nouveaux joueurs.
