@@ -27,6 +27,7 @@ public final class WelcomeDatabase {
     static final String ANNOUNCED = "welcome_announced";
     static final String WELCOMES = "welcome_welcomes";
     static final String DAILY = "welcome_daily";
+    static final String PHRASES = "welcome_phrases";
 
     private static final Pattern TABLE_NAME = Pattern.compile("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)?");
 
@@ -91,6 +92,65 @@ public final class WelcomeDatabase {
                 + "window_start BIGINT NOT NULL, "
                 + "done INT NOT NULL DEFAULT 0, "
                 + "PRIMARY KEY (uuid)" + options);
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + PHRASES + " ("
+                + "uuid CHAR(36) NOT NULL, "
+                + "name VARCHAR(32) NOT NULL, "
+                + "phrase VARCHAR(255) NOT NULL, "
+                + "updated_at BIGINT NOT NULL, "
+                + "PRIMARY KEY (uuid), "
+                + "KEY idx_name (name)" + options);
+        }
+    }
+
+    /** Phrase de bienvenue écrite par un joueur : son uuid, son pseudo au moment de l'écrire et la phrase. */
+    public record Phrase(UUID uuid, String name, String phrase) {
+    }
+
+    /** Phrase de ce joueur, ou vide. */
+    public Optional<Phrase> phrase(UUID uuid) throws SQLException {
+        try (Connection c = pool.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT uuid, name, phrase FROM " + PHRASES + " WHERE uuid = ?")) {
+            ps.setString(1, uuid.toString());
+            return readPhrase(ps);
+        }
+    }
+
+    /** Dernière phrase enregistrée sous ce pseudo (casse ignorée), ou vide. */
+    public Optional<Phrase> phraseNamed(String name) throws SQLException {
+        try (Connection c = pool.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT uuid, name, phrase FROM " + PHRASES
+                 + " WHERE name = ? ORDER BY updated_at DESC LIMIT 1")) {
+            ps.setString(1, name);
+            return readPhrase(ps);
+        }
+    }
+
+    private static Optional<Phrase> readPhrase(PreparedStatement ps) throws SQLException {
+        try (ResultSet rs = ps.executeQuery()) {
+            return rs.next()
+                ? Optional.of(new Phrase(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3)))
+                : Optional.empty();
+        }
+    }
+
+    /** Enregistre la phrase de ce joueur ; une phrase vide la supprime. */
+    public void savePhrase(UUID uuid, String name, String phrase, long now) throws SQLException {
+        try (Connection c = pool.getConnection()) {
+            if (phrase.isEmpty()) {
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM " + PHRASES + " WHERE uuid = ?")) {
+                    ps.setString(1, uuid.toString());
+                    ps.executeUpdate();
+                }
+                return;
+            }
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + PHRASES + " (uuid, name, phrase, updated_at) VALUES (?, ?, ?, ?) "
+                + "ON DUPLICATE KEY UPDATE name = VALUES(name), phrase = VALUES(phrase), updated_at = VALUES(updated_at)")) {
+                ps.setString(1, uuid.toString());
+                ps.setString(2, name);
+                ps.setString(3, phrase);
+                ps.setLong(4, now);
+                ps.executeUpdate();
+            }
         }
     }
 

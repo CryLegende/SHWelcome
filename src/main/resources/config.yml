@@ -10,6 +10,10 @@
 # Commandes :
 #   /bienvenue [pseudo]   (alias /b)   Souhaite la bienvenue à un nouveau joueur (le
 #                                      dernier arrivé si aucun pseudo n'est donné).
+#   /shwelcome ouvrir <pseudo>         Ouvre à ce joueur la fenêtre de son message de bienvenue
+#                                      (bouton du menu /settings, lancé par la console).
+#   /shwelcome voir <pseudo>           Affiche le message de bienvenue écrit par ce joueur.
+#   /shwelcome effacer <pseudo>        Efface le message de bienvenue de ce joueur (écrit dans le journal).
 #   /shwelcome reload                  Recharge config.yml et messages.yml, console comprise.
 #                                      Un fichier YAML invalide laisse l'ancienne configuration
 #                                      en place et affiche le fichier et la ligne de l'erreur.
@@ -20,6 +24,10 @@
 #   shwelcome.use            /bienvenue (tous les joueurs par défaut).
 #   shwelcome.admin          Toutes les sous-commandes de /shwelcome (op par défaut).
 #   shwelcome.admin.reload   /shwelcome reload (op par défaut).
+#   shwelcome.admin.ouvrir   /shwelcome ouvrir (op par défaut, la console l'a toujours).
+#   shwelcome.admin.voir     /shwelcome voir (op par défaut).
+#   shwelcome.admin.effacer  /shwelcome effacer (op par défaut).
+#   shwelcome.personnaliser  Écrire son propre message de bienvenue (personne par défaut : à donner aux grades).
 #
 # Les textes envoyés aux joueurs sont dans 'messages.yml'.
 #
@@ -31,6 +39,44 @@ messages_de_bienvenue:
   - "Bienvenue à toi %new_player%"
   - "Bienvenue %new_player% :)"
   - "Hey %new_player%, bienvenue sur le serveur !"
+
+# Message de bienvenue personnalisé : un joueur qui a la permission shwelcome.personnaliser (un grade) écrit sa propre
+# phrase dans une fenêtre (bouton du menu /settings, qui lance /shwelcome ouvrir <pseudo>). Elle remplace les phrases
+# ci-dessus quand il accueille un nouveau joueur, tant qu'il garde son grade. Elle passe ensuite par les filtres du chat
+# comme tout message. Chaque phrase écrite, retirée ou effacée par le staff est notée dans le journal (log_file).
+# Sans SHNetwork, les phrases sont gardées dans phrases.yml ; avec SHNetwork, en base (table welcome_phrases).
+phrase-perso:
+  actif: true
+  # Texte que le joueur met dans sa phrase, remplacé par le pseudo du nouveau joueur. Obligatoire dans la phrase.
+  variable: "{joueur}"
+  # Longueur maximale de la phrase, variable comprise
+  longueur-max: 60
+  # Expressions refusées dans la phrase (casse ignorée) : liens, adresses de sites et de serveurs (aussi écrites
+  # « site (.) fr » ou « site dot fr »), IP.
+  # Une phrase refusée est rendue au joueur avec le message phrase-perso.erreurs.adresse.
+  interdits:
+    - "https?:"
+    - "www\\."
+    - "discord\\s*(\\.|dot)\\s*(gg|com|io|me)"
+    - "[a-z0-9-](\\.|\\s*(\\(\\.\\)|\\[\\.\\]|\\(point\\)|\\(dot\\)|\\bdot\\b)\\s*)(fr|com|net|org|eu|gg|io|me|xyz|club|tk|be|ch|ca|co|tv|ws|mc|biz|info|online|site|shop|fun|pro)\\b"
+    - "\\d{1,3}(\\s*[.,]\\s*\\d{1,3}){3}"
+  # Mots tapés dans le chat (clients trop anciens pour les fenêtres) : arrêter la saisie, revenir aux phrases du serveur
+  mot-annuler: "annuler"
+  mot-aucune: "aucune"
+  # Temps laissé pour écrire la phrase dans le chat, en secondes
+  delai-saisie-chat: 60
+  # Effet Cécité tant que la fenêtre est affichée : le texte se lit sur fond noir. Retiré dès que le joueur clique un
+  # bouton, tourne la caméra, se déplace ou ouvre un inventaire. Un joueur déjà aveugle pour une autre raison n'est pas touché.
+  aveugler-pendant-dialogues: true
+  # Fenêtres natives de Minecraft (clients 1.21.6 et plus). Les clients plus anciens, ou actif: false, écrivent la phrase
+  # dans le chat.
+  dialogues:
+    actif: true
+    # Version de protocole minimale du client pour recevoir une fenêtre (771 = 1.21.6). Sans ViaVersion, tous les clients
+    # ont la version du serveur.
+    min-protocol: 771
+    # Durée de validité d'une fenêtre ouverte, en secondes : au-delà, le clic est refusé.
+    expiration: 600
 
 # Durée en secondes pendant laquelle un nouveau joueur peut être accueilli
 # après sa première connexion.

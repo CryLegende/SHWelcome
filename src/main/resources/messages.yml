@@ -9,6 +9,10 @@
 #   %limit%     Limite de bienvenues récompensées par jour (daily_limit_reached).
 #   %commands%  Sous-commandes autorisées (usage-line).
 #   %file%, %line%, %error%  Fichier, ligne et problème d'un YAML illisible (reload-failed).
+#   %variable%  Texte remplacé par le pseudo du nouveau joueur (phrase-perso.variable de config.yml).
+#   %max%       Longueur maximale de la phrase (phrase-perso.longueur-max).
+#   %apercu%    Phrase enregistrée, avec le pseudo du joueur à la place de la variable.
+#   %joueur%, %phrase%, %staff%  Joueur, sa phrase et membre du staff (textes du staff et du journal).
 #
 # ======================================================================== #
 
@@ -56,3 +60,47 @@ reload-failed: "&7&l« &c&lSH &8&l» &7Rechargement &cimpossible &7: &c%file% &7
 # La section 'reseau' de config.yml a changé : elle ne se recharge pas à chaud.
 reload-network: "&7&l« &6&lSH &8&l» &7La section &6reseau &7demande un &6redémarrage&7 pour être prise en compte."
 
+
+# Message de bienvenue personnalisé (grades). Les textes de la fenêtre sont centrés : pas de puces ni de retrait.
+phrase-perso:
+  # Fenêtre : titre sur deux lignes, puis le texte, le champ et les deux boutons
+  titre:
+    - "&7&l« &6&lSkyHand &8&l»"
+    - "&fVotre message de bienvenue"
+  texte:
+    - "&7Quand vous accueillez un nouveau joueur avec &e/bienvenue&7, c'est cette phrase qui s'écrit dans le chat à votre nom."
+    - "&7Mettez &e%variable% &7là où doit apparaître son pseudo. Effacez tout pour revenir aux phrases du serveur."
+    - "&c&lAttention &8» &cToute utilisation à des fins de publicité, d'insulte ou tout autre abus est sanctionnable."
+  champ: "&fVotre phrase &7(%max% caractères au plus)"
+  # Texte proposé dans le champ à un joueur qui n'a pas encore de phrase
+  exemple: "Bienvenue %variable%, amuse-toi bien !"
+  bouton-valider: "&a&lEnregistrer"
+  bouton-annuler: "&c&lAnnuler"
+  # Raison d'un refus, en tête de la fenêtre (ou dans le chat après prefixe-erreur)
+  erreurs:
+    trop-longue: "&c%max% caractères au plus, %variable% compris."
+    commande: "&cLa phrase ne peut pas commencer par /."
+    sans-pseudo: "&cMettez %variable% dans la phrase, là où doit apparaître le pseudo."
+    adresse: "&cPas de lien ni d'adresse de site ou de serveur."
+  prefixe-erreur: "&7&l« &c&lSH &8&l» "
+  # Client trop ancien pour les fenêtres : la phrase s'écrit dans le chat
+  chat:
+    - "&7&l« &6&lSH &8&l» &7Écrivez votre message de bienvenue dans le chat, avec &e%variable% &7là où doit apparaître le pseudo du nouveau joueur (%max% caractères au plus). &e« aucune » &7: revenir aux phrases du serveur. &c« annuler » &7: arrêter."
+    - "&7&l« &c&lSH &8&l» &cToute utilisation à des fins de publicité, d'insulte ou tout autre abus est sanctionnable."
+  annule: "&7&l« &c&lSH &8&l» &7Message de bienvenue inchangé."
+  enregistree: "&7&l« &a&lSH &8&l» &7Message de bienvenue enregistré : &f%apercu%"
+  retiree: "&7&l« &a&lSH &8&l» &7Message de bienvenue retiré : les phrases du serveur reprennent."
+  echec: "&7&l« &c&lSH &8&l» &7Enregistrement impossible pour le moment, réessayez dans un instant."
+  sans-grade: "&7&l« &6&lSH &8&l» &7Le message de bienvenue personnalisé est réservé aux &egrades&7."
+  coupee: "&7&l« &c&lSH &8&l» &7Le message de bienvenue personnalisé est indisponible pour le moment."
+  expire: "&7&l« &c&lSH &8&l» &7Fenêtre expirée, rouvrez-la depuis &e/settings&7."
+  erreur: "&7&l« &c&lSH &8&l» &7Une erreur est survenue, réessayez."
+  # Staff : /shwelcome ouvrir | voir | effacer
+  hors-ligne: "&7&l« &c&lSH &8&l» &c%joueur% &7n'est pas connecté."
+  staff-voir: "&7&l« &e&lSH &8&l» &7Message de bienvenue de &e%joueur% &7: &f%phrase%"
+  staff-aucune: "&7&l« &e&lSH &8&l» &e%joueur% &7n'a pas de message de bienvenue."
+  staff-effacee: "&7&l« &a&lSH &8&l» &7Message de bienvenue de &e%joueur% &7effacé."
+  # Lignes du journal (SHLogs, fichier log_file de config.yml)
+  journal-ecrite: "%joueur% -> écrit son message de bienvenue : %phrase%"
+  journal-retiree: "%joueur% -> retire son message de bienvenue : %phrase%"
+  journal-effacee: "%staff% -> efface le message de bienvenue de %joueur% : %phrase%"

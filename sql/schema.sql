@@ -28,9 +28,19 @@ CREATE TABLE IF NOT EXISTS bo_net.welcome_daily (
     PRIMARY KEY (uuid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS bo_net.welcome_phrases (
+    uuid        CHAR(36)     NOT NULL,
+    name        VARCHAR(32)  NOT NULL,           -- pseudo du joueur quand il a écrit sa phrase (recherche du staff)
+    phrase      VARCHAR(255) NOT NULL,           -- message de bienvenue personnalisé, {joueur} compris
+    updated_at  BIGINT       NOT NULL,
+    PRIMARY KEY (uuid),
+    KEY idx_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE USER IF NOT EXISTS 'shwelcome'@'127.0.0.1' IDENTIFIED BY 'CHANGE_ME';
 GRANT SELECT, INSERT, UPDATE, DELETE ON bo_net.welcome_announced TO 'shwelcome'@'127.0.0.1';
 GRANT SELECT, INSERT, UPDATE, DELETE ON bo_net.welcome_welcomes TO 'shwelcome'@'127.0.0.1';
 GRANT SELECT, INSERT, UPDATE, DELETE ON bo_net.welcome_daily TO 'shwelcome'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON bo_net.welcome_phrases TO 'shwelcome'@'127.0.0.1';
 -- Registre des premières connexions tenu par SHPlayerTrack : lecture seule
 GRANT SELECT ON Global.sh_track_firstseen TO 'shwelcome'@'127.0.0.1';

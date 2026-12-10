@@ -8,6 +8,7 @@ description: "/bienvenue : souhaiter la bienvenue aux nouveaux joueurs contre un
 softdepend:
   - SHLogs
   - SHNetwork
+  - ViaVersion
 # Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
 # Seul le mode réseau (accueils en MariaDB) s'en sert.
 libraries:
@@ -21,7 +22,7 @@ commands:
     aliases: [b]
   shwelcome:
     description: Administration de SHWelcome.
-    usage: /shwelcome reload
+    usage: /shwelcome <reload|ouvrir|voir|effacer> [pseudo]
 
 permissions:
   shwelcome.use:
@@ -32,6 +33,21 @@ permissions:
     default: op
     children:
       shwelcome.admin.reload: true
+      shwelcome.admin.ouvrir: true
+      shwelcome.admin.voir: true
+      shwelcome.admin.effacer: true
   shwelcome.admin.reload:
     description: Recharger config.yml et messages.yml (/shwelcome reload).
     default: op
+  shwelcome.admin.ouvrir:
+    description: Ouvrir à un joueur la fenêtre de son message de bienvenue (/shwelcome ouvrir <pseudo>).
+    default: op
+  shwelcome.admin.voir:
+    description: Voir le message de bienvenue d'un joueur (/shwelcome voir <pseudo>).
+    default: op
+  shwelcome.admin.effacer:
+    description: Effacer le message de bienvenue d'un joueur (/shwelcome effacer <pseudo>).
+    default: op
+  shwelcome.personnaliser:
+    description: Écrire son propre message de bienvenue (grades).
+    default: false

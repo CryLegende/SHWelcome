@@ -56,6 +56,10 @@ final class NetworkWelcome {
         db.close();
     }
 
+    WelcomeDatabase database() {
+        return db;
+    }
+
     // ------------------------------------------------------------------ arrivée d'un joueur jamais vu ici
 
     /** Joueur arrivé pour la première fois sur ce serveur (fil principal) : annoncé s'il est nouveau pour tout le réseau. */

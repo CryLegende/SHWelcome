@@ -20,7 +20,7 @@ Utilisé sur : **Opale**.
 
 ## Dépendances
 
-- Optionnelles : `SHLogs`, `SHNetwork` (plusieurs serveurs de jeu, voir plus bas)
+- Optionnelles : `SHLogs`, `SHNetwork` (plusieurs serveurs de jeu, voir plus bas), `ViaVersion` (version du client, pour choisir entre fenêtre et chat)
 
 ## Limite quotidienne
 
@@ -43,11 +43,22 @@ Avec SHNetwork, le plugin décide pour tout le réseau :
 
 Tables dans la base du réseau, créées au démarrage si l'utilisateur a le droit CREATE (`sql/schema.sql` pour le faire à la main) : `welcome_announced`, `welcome_welcomes`, `welcome_daily`. Les lignes de plus de `reseau.conservation-jours` jours sont supprimées au démarrage.
 
+## Message de bienvenue personnalisé
+
+Un joueur qui a la permission `shwelcome.personnaliser` (un grade) écrit sa propre phrase d'accueil dans une fenêtre native de Minecraft, ouverte par `/shwelcome ouvrir <pseudo>` (lancé par la console depuis un bouton de menu). Elle remplace les phrases du serveur quand il accueille un nouveau joueur, tant qu'il garde son grade. La fenêtre prévient que toute utilisation à des fins de publicité ou tout autre abus est sanctionnable.
+
+La phrase doit contenir `{joueur}` (remplacé par le pseudo du nouveau joueur). Elle est refusée si elle commence par `/`, dépasse la longueur maximale ou contient un lien, une adresse de site ou de serveur, une IP (expressions de `phrase-perso.interdits`). Les couleurs sont retirées. Un champ vide revient aux phrases du serveur. Les clients trop anciens pour les fenêtres (avant 1.21.6) écrivent la phrase dans le chat.
+
+Chaque phrase écrite, retirée ou effacée par le staff est notée dans le journal des bienvenues. Les phrases sont gardées dans `phrases.yml`, ou en base (table `welcome_phrases`) avec SHNetwork.
+
 ## Commandes
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
 | `/bienvenue [pseudo]` | `/b` | Accueillir un nouveau joueur (le dernier arrivé sans pseudo). Le clic sur l'annonce lance cette commande. | `shwelcome.use` |
+| `/shwelcome ouvrir <pseudo>` | — | Ouvre à ce joueur la fenêtre de son message de bienvenue (refusé sans `shwelcome.personnaliser`). | `shwelcome.admin.ouvrir` |
+| `/shwelcome voir <pseudo>` | — | Affiche le message de bienvenue de ce joueur. | `shwelcome.admin.voir` |
+| `/shwelcome effacer <pseudo>` | — | Efface le message de bienvenue de ce joueur (noté dans le journal). | `shwelcome.admin.effacer` |
 | `/shwelcome reload` | — | Recharge `config.yml` et `messages.yml` (console comprise). Un fichier YAML invalide laisse l'ancienne configuration en place et affiche le fichier et la ligne de l'erreur. Les accueils en attente et les compteurs ne sont pas touchés ; la section `reseau` demande un redémarrage. | `shwelcome.admin.reload` |
 
 ## Permissions
@@ -57,6 +68,10 @@ Tables dans la base du réseau, créées au démarrage si l'utilisateur a le dro
 | `shwelcome.use` | Souhaiter la bienvenue (`/bienvenue`, alias `/b`). | `true` |
 | `shwelcome.admin` | Toutes les sous-commandes de `/shwelcome`. | `op` |
 | `shwelcome.admin.reload` | `/shwelcome reload`. | `op` |
+| `shwelcome.admin.ouvrir` | `/shwelcome ouvrir`. | `op` |
+| `shwelcome.admin.voir` | `/shwelcome voir`. | `op` |
+| `shwelcome.admin.effacer` | `/shwelcome effacer`. | `op` |
+| `shwelcome.personnaliser` | Écrire son propre message de bienvenue. | `false` |
 
 ## Configuration
 

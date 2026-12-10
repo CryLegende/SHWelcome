@@ -37,6 +37,9 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
     private NetworkWelcome net;
     // Section 'reseau' lue au démarrage : un reload qui la voit changer prévient qu'un redémarrage est nécessaire
     private Map<String, Object> startNetworkSettings = Map.of();
+    // Message de bienvenue personnalisé (grades) et l'aveuglement pendant ses dialogues
+    private Personnalisation perso;
+    private DialogBlindness blindness;
 
     @Override
     public void onEnable() {
@@ -53,6 +56,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
                 getLogger().warning(problem);
             }
         }
+        enablePersonalPhrases();
 
         for (String name : List.of("bienvenue", "shwelcome")) {
             PluginCommand command = getCommand(name);
@@ -63,8 +67,40 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         }
     }
 
+    /** Phrases des joueurs : en base avec SHNetwork, sinon dans phrases.yml. */
+    private void enablePersonalPhrases() {
+        PhraseStore store;
+        if (net != null) {
+            store = new NetworkPhrases(this, net.database());
+        } else {
+            LocalPhrases local = new LocalPhrases(this, new File(getDataFolder(), "phrases.yml"));
+            String problem = local.load();
+            if (problem != null) {
+                getLogger().warning(problem);
+            }
+            store = local;
+        }
+        blindness = new DialogBlindness(this, getConfig().getBoolean("phrase-perso.aveugler-pendant-dialogues", true));
+        Dialogs dialogs = new Dialogs(this, blindness);
+        getServer().getPluginManager().registerEvents(dialogs, this);
+        perso = new Personnalisation(this, store, dialogs);
+        getServer().getPluginManager().registerEvents(perso, this);
+        // rechargement à chaud : les joueurs déjà là retrouvent leur phrase
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission(Personnalisation.PERMISSION)) {
+                store.joined(online.getUniqueId());
+            }
+        }
+    }
+
     @Override
     public void onDisable() {
+        if (perso != null) {
+            perso.close();
+        }
+        if (blindness != null) {
+            blindness.shutdown();
+        }
         if (net != null) {
             net.close();
         }
@@ -170,6 +206,12 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         }
         config = loadedConfig;
         messages = loadedMessages;
+        if (perso != null) {
+            perso.reload();
+        }
+        if (blindness != null) {
+            blindness.setEnabled(getConfig().getBoolean("phrase-perso.aveugler-pendant-dialogues", true));
+        }
         sender.sendMessage(color(message("reload")));
         if (!networkSettings().equals(startNetworkSettings)) {
             sender.sendMessage(color(message("reload-network")));
@@ -179,6 +221,15 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
     String message(String key) {
         String value = messages.getString(key);
         return value == null ? "" : value;
+    }
+
+    /** Texte de messages.yml sur plusieurs lignes (liste), ou une seule ligne. */
+    List<String> messageLines(String key) {
+        if (messages.isList(key)) {
+            return messages.getStringList(key);
+        }
+        String value = messages.getString(key);
+        return value == null ? List.of() : List.of(value);
     }
 
     @EventHandler
@@ -254,6 +305,21 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
             sender.sendMessage(color(message("no-permission")));
         } else if (args.length >= 1 && args[0].equalsIgnoreCase("reload") && allowed.contains("reload")) {
             reloadFiles(sender);
+        } else if (args.length == 2 && allowed.contains(args[0].toLowerCase(Locale.ROOT)) && perso != null) {
+            String name = cleanName(args[1]);
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "ouvrir" -> {
+                    Player target = Bukkit.getPlayerExact(name);
+                    if (target == null) {
+                        sender.sendMessage(color(message("phrase-perso.hors-ligne").replace("%joueur%", name)));
+                    } else {
+                        perso.open(target);
+                    }
+                }
+                case "voir" -> perso.show(sender, name);
+                case "effacer" -> perso.erase(sender, name);
+                default -> sender.sendMessage(color(message("usage-line").replace("%commands%", String.join("|", allowed))));
+            }
         } else {
             sender.sendMessage(color(message("usage-line").replace("%commands%", String.join("|", allowed))));
         }
@@ -264,6 +330,11 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         List<String> subs = new ArrayList<>();
         if (sender.hasPermission("shwelcome.admin.reload")) {
             subs.add("reload");
+        }
+        for (String sub : List.of("ouvrir", "voir", "effacer")) {
+            if (sender.hasPermission("shwelcome.admin." + sub)) {
+                subs.add(sub);
+            }
         }
         return subs;
     }
@@ -280,6 +351,9 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
                     out.add(sub);
                 }
             }
+        } else if (args.length == 2 && !args[0].equalsIgnoreCase("reload")
+            && allowedSubcommands(sender).contains(args[0].toLowerCase(Locale.ROOT))) {
+            return null; // pseudos des joueurs en ligne
         }
         return out;
     }
@@ -383,6 +457,11 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     /** Le joueur écrit dans le chat une ligne de bienvenue au nouveau joueur. */
     void greet(Player welcomer, String newPlayerName) {
+        String own = perso == null ? null : perso.phraseFor(welcomer, sanitizeMessage(newPlayerName));
+        if (own != null) {
+            welcomer.chat(sanitizeMessage(own));
+            return;
+        }
         List<String> messages = getConfig().getStringList("messages_de_bienvenue");
         if (messages.isEmpty()) {
             return;
