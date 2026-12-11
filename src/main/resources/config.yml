@@ -60,6 +60,16 @@ phrase-perso:
     - "discord\\s*(\\.|dot)\\s*(gg|com|io|me)"
     - "[a-z0-9-](\\.|\\s*(\\(\\.\\)|\\[\\.\\]|\\(point\\)|\\(dot\\)|\\bdot\\b)\\s*)(fr|com|net|org|eu|gg|io|me|xyz|club|tk|be|ch|ca|co|tv|ws|mc|biz|info|online|site|shop|fun|pro)\\b"
     - "\\d{1,3}(\\s*[.,]\\s*\\d{1,3}){3}"
+  # Avertissement du staff, comme l'espion de SHChatControl prévient quand un joueur pose une pancarte : une ligne
+  # dans le chat des membres du staff qui ont la permission shwelcome.spy, la phrase du joueur au survol, et le clic
+  # qui écrit /shwelcome effacer <pseudo> dans le chat.
+  espion:
+    actif: true
+    # Prévenir aussi quand le joueur retire sa phrase
+    retraits: true
+    # Clé des données du joueur qui dit que son espion est coupé : un membre du staff qui a coupé le sien avec
+    # /spy n'est pas prévenu ici non plus. Vide = tout le monde est prévenu, même sans SHChatControl.
+    cle-espion-coupe: "shchatcontrol:espion-coupe"
   # Mots tapés dans le chat (clients trop anciens pour les fenêtres) : arrêter la saisie, revenir aux phrases du serveur
   mot-annuler: "annuler"
   mot-aucune: "aucune"

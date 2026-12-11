@@ -30,6 +30,8 @@ final class Personnalisation implements Listener {
     private final SHWelcome plugin;
     private final PhraseStore store;
     private final Dialogs dialogs;
+    /** Avertit le staff quand un joueur écrit ou retire sa phrase. */
+    private final Espion espion;
     // Saisie par le chat (client sans dialogues) : fin de l'attente, en nanosecondes
     private final Map<UUID, Long> chatInput = new ConcurrentHashMap<>();
     private volatile PhraseRules rules;
@@ -38,6 +40,7 @@ final class Personnalisation implements Listener {
         this.plugin = plugin;
         this.store = store;
         this.dialogs = dialogs;
+        this.espion = new Espion(plugin);
         reload();
     }
 
@@ -196,13 +199,16 @@ final class Personnalisation implements Listener {
             if (phrase.isEmpty()) {
                 if (before != null) {
                     log(plugin.message("phrase-perso.journal-retiree"), player.getName(), before);
+                    espion.phraseRetiree(player, before);
                 }
                 player.sendMessage(plugin.color(plugin.message("phrase-perso.retiree")));
                 return;
             }
             log(plugin.message("phrase-perso.journal-ecrite"), player.getName(), phrase);
+            String apercu = rules.apply(phrase, player.getName());
+            espion.phraseEcrite(player, before, phrase, apercu);
             player.sendMessage(plugin.color(plugin.message("phrase-perso.enregistree")
-                .replace("%apercu%", rules.apply(phrase, player.getName()))));
+                .replace("%apercu%", apercu)));
         });
     }
 

@@ -100,6 +100,27 @@ phrase-perso:
   staff-voir: "&7&l« &e&lSH &8&l» &7Message de bienvenue de &e%joueur% &7: &f%phrase%"
   staff-aucune: "&7&l« &e&lSH &8&l» &e%joueur% &7n'a pas de message de bienvenue."
   staff-effacee: "&7&l« &a&lSH &8&l» &7Message de bienvenue de &e%joueur% &7effacé."
+  # Espion du staff (permission shwelcome.spy) : la ligne, les lignes du survol, la commande proposée au clic.
+  # %joueur% le joueur, %phrase% le texte qu'il a écrit, %apercu% la phrase telle qu'elle s'affichera,
+  # %avant% sa phrase d'avant. Le texte du joueur est posé tel quel : ses codes couleur restent du texte.
+  espion:
+    aucune: "aucune"
+    ecrite:
+      texte: "&5[&dSPY&5] &d%joueur% &7a écrit son message de bienvenue &b[Survolez]"
+      survol:
+        - "&7Tel qu'il s'affichera"
+        - "&f%apercu%"
+        - ""
+        - "&7Texte écrit &f%phrase%"
+        - "&7Avant &f%avant%"
+        - ""
+        - "&8&o(( &6&oCliquez pour l'effacer &8&o))"
+      suggerer: "/shwelcome effacer %joueur%"
+    retiree:
+      texte: "&5[&dSPY&5] &d%joueur% &7a retiré son message de bienvenue &b[Survolez]"
+      survol:
+        - "&7Il disait"
+        - "&f%avant%"
   # Lignes du journal (SHLogs, fichier log_file de config.yml)
   journal-ecrite: "%joueur% -> écrit son message de bienvenue : %phrase%"
   journal-retiree: "%joueur% -> retire son message de bienvenue : %phrase%"

@@ -48,6 +48,9 @@ permissions:
   shwelcome.admin.effacer:
     description: Effacer le message de bienvenue d'un joueur (/shwelcome effacer <pseudo>).
     default: op
+  shwelcome.spy:
+    description: Être averti dans le chat quand un joueur écrit ou retire son message de bienvenue, le texte au survol.
+    default: op
   shwelcome.personnaliser:
     description: Écrire son propre message de bienvenue (grades).
     default: false
