@@ -219,7 +219,8 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
     }
 
     String message(String key) {
-        String value = messages.getString(key);
+        // getString rend le toString() d'une section ou d'une liste au lieu de null : isString dit la vérité
+        String value = messages.isString(key) ? messages.getString(key) : null;
         return value == null ? "" : value;
     }
 
