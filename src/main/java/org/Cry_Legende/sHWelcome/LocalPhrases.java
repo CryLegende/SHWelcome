@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
- * Phrases gardées dans phrases.yml (serveur sans SHNetwork). Le fichier est lu une fois au démarrage, puis réécrit en
+ * Phrases gardées dans phrases.yml. Le fichier est lu une fois au démarrage, puis réécrit en
  * entier hors du fil principal après chaque changement (fichier temporaire puis renommage : jamais à moitié écrit).
  */
 final class LocalPhrases implements PhraseStore {

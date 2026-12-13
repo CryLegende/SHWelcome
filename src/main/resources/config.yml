@@ -3,9 +3,7 @@
 # ======================================================================== #
 #
 # Plugin : souhaiter la bienvenue aux nouveaux joueurs contre une petite
-# récompense. Avec SHNetwork, un nouveau joueur est annoncé une seule fois pour tous
-# les serveurs de jeu et les accueils sont comptés ensemble (voir la section 'reseau'
-# en bas du fichier).
+# récompense.
 #
 # Commandes :
 #   /bienvenue [pseudo]   (alias /b)   Souhaite la bienvenue à un nouveau joueur (le
@@ -18,7 +16,7 @@
 #                                      Un fichier YAML invalide laisse l'ancienne configuration
 #                                      en place et affiche le fichier et la ligne de l'erreur.
 #                                      Les accueils en attente et les compteurs ne sont pas
-#                                      touchés. La section 'reseau' demande un redémarrage.
+#                                      touchés.
 #
 # Permissions :
 #   shwelcome.use            /bienvenue (tous les joueurs par défaut).
@@ -44,7 +42,7 @@ messages_de_bienvenue:
 # phrase dans une fenêtre (bouton du menu /settings, qui lance /shwelcome ouvrir <pseudo>). Elle remplace les phrases
 # ci-dessus quand il accueille un nouveau joueur, tant qu'il garde son grade. Elle passe ensuite par les filtres du chat
 # comme tout message. Chaque phrase écrite, retirée ou effacée par le staff est notée dans le journal (log_file).
-# Sans SHNetwork, les phrases sont gardées dans phrases.yml ; avec SHNetwork, en base (table welcome_phrases).
+# Les phrases sont gardées dans phrases.yml.
 phrase-perso:
   actif: true
   # Texte que le joueur met dans sa phrase, remplacé par le pseudo du nouveau joueur. Obligatoire dans la phrase.
@@ -97,8 +95,7 @@ cooldown_seconds: 60
 announce_delay_ticks: 10
 
 # Nombre maximum de bienvenues récompensées par joueur et par jour. Le compteur repart de zéro à minuit
-# (heure du serveur) et survit aux redémarrages : sans SHNetwork il est gardé dans compteurs.yml, avec SHNetwork
-# en base.
+# (heure du serveur) et survit aux redémarrages : il est gardé dans compteurs.yml.
 daily_limit: 5
 
 # Commandes exécutées par la console pour récompenser le joueur qui accueille.
@@ -117,32 +114,3 @@ reward_log_format: "%player% -> souhaite la bienvenue à %new_player% (%reward%)
 
 # Récompense indiquée dans la ligne de log. À garder cohérente avec reward_commands.
 reward_log_text: "1 diamant"
-
-# Plusieurs serveurs de jeu (SHNetwork). Sans SHNetwork, ou avec actif: false, rien de cette section n'est lu :
-# chaque serveur annonce ses propres nouveaux joueurs et compte les accueils du jour dans compteurs.yml.
-# Avec SHNetwork, un joueur qui arrive pour la première fois sur un serveur n'est annoncé que si sa première
-# connexion au réseau est récente et qu'aucun autre serveur ne l'a déjà annoncé. L'annonce cliquable part sur tous
-# les serveurs, un joueur n'accueille qu'une fois chaque nouveau joueur et la limite par jour (daily_limit) se
-# compte en base, où qu'il clique.
-# Demande un redémarrage : tout (actif, canal, premiere-connexion, conservation-jours, base-de-donnees).
-reseau:
-  actif: true
-  # Canal du bus SHNetwork où le serveur qui découvre un nouveau joueur l'annonce aux autres
-  canal: welcome
-  # Registre de la première connexion de chaque compte (colonnes name en minuscules et first_played)
-  premiere-connexion:
-    # Table du registre, préfixée par sa base
-    table: "Global.sh_track_firstseen"
-    # Un compte n'est un nouveau joueur que si sa première connexion au réseau date de moins de ce nombre de minutes.
-    # Un compte plus ancien qui découvre un serveur n'est pas accueilli.
-    duree-max-minutes: 60
-  # Les annonces et les accueils plus vieux que ce nombre de jours sont supprimés de la base au démarrage
-  conservation-jours: 30
-  # Base partagée par tous les serveurs : tables welcome_announced, welcome_welcomes et welcome_daily
-  base-de-donnees:
-    url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
-    utilisateur: shwelcome
-    mot-de-passe: CHANGE_ME
-    # Délai maximal de connexion et de réponse de la base, en millisecondes. Une base qui ne répond pas
-    # refuse l'accueil avec un message, rien n'est compté.
-    delai-ms: 3000

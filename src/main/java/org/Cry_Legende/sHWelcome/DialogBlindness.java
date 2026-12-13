@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Un dialogue dont un bouton peut rouvrir un dialogue (erreur de saisie, aperçu, écran suivant) est construit avec
  * {@link #stayOpen} : le client le garde à l'écran après le clic et le dialogue suivant le remplace directement, sans repasser
  * par le jeu (pas de clignotement). Si aucun dialogue ne suit dans les 4 ticks, cette classe le ferme ; un traitement plus long
- * (base de données, réseau) appelle {@link #awaitReply} pour qu'il reste affiché jusqu'à sa réponse.
+ * appelle {@link #awaitReply} pour qu'il reste affiché jusqu'à sa réponse.
  * <p>
  * Fermeture détectée par un clic : tout bouton à action serveur (custom) prévient le serveur. Un bouton qui ferme simplement
  * le dialogue porte {@link #closeAction()} : le dialogue est fermé et la vue rendue tout de suite. Mis sur le bouton du bas

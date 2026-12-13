@@ -3,11 +3,7 @@ package org.Cry_Legende.sHWelcome;
 import net.md_5.bungee.api.chat.*;
 import org.bukkit.*;
 import org.bukkit.command.*;
-import org.Cry_Legende.sHWelcome.network.NetBus;
-import org.Cry_Legende.sHWelcome.network.ShNetworkBus;
-import org.Cry_Legende.sHWelcome.network.WelcomeDatabase;
 import org.Cry_Legende.sHWelcome.utils.ActionLog;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -29,14 +25,10 @@ import java.util.logging.Level;
 public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     private final Map<String, NewPlayerEntry> newPlayers = new ConcurrentHashMap<>();
-    // Sans SHNetwork : bienvenues du jour par joueur, gardées dans compteurs.yml et remises à zéro à minuit
+    // Bienvenues du jour par joueur, gardées dans compteurs.yml et remises à zéro à minuit
     private DailyCounters counters;
     private volatile YamlConfiguration config = new YamlConfiguration();
     private volatile FileConfiguration messages;
-    // Non nul seulement avec SHNetwork : nouveau joueur décidé pour tout le réseau, accueils comptés en base
-    private NetworkWelcome net;
-    // Section 'reseau' lue au démarrage : un reload qui la voit changer prévient qu'un redémarrage est nécessaire
-    private Map<String, Object> startNetworkSettings = Map.of();
     // Message de bienvenue personnalisé (grades) et l'aveuglement pendant ses dialogues
     private Personnalisation perso;
     private DialogBlindness blindness;
@@ -45,16 +37,12 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
     public void onEnable() {
         config = load("config.yml", "réglages");
         messages = load("messages.yml", "textes");
-        startNetworkSettings = networkSettings();
         getServer().getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTaskTimer(this, this::cleanupExpiredPlayers, 1200L, 1200L);
-        enableNetwork();
-        if (net == null) {
-            counters = new DailyCounters(new File(getDataFolder(), "compteurs.yml"), Clock.systemDefaultZone());
-            String problem = counters.load();
-            if (problem != null) {
-                getLogger().warning(problem);
-            }
+        counters = new DailyCounters(new File(getDataFolder(), "compteurs.yml"), Clock.systemDefaultZone());
+        String problem = counters.load();
+        if (problem != null) {
+            getLogger().warning(problem);
         }
         enablePersonalPhrases();
 
@@ -67,18 +55,12 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         }
     }
 
-    /** Phrases des joueurs : en base avec SHNetwork, sinon dans phrases.yml. */
+    /** Phrases des joueurs, dans phrases.yml. */
     private void enablePersonalPhrases() {
-        PhraseStore store;
-        if (net != null) {
-            store = new NetworkPhrases(this, net.database());
-        } else {
-            LocalPhrases local = new LocalPhrases(this, new File(getDataFolder(), "phrases.yml"));
-            String problem = local.load();
-            if (problem != null) {
-                getLogger().warning(problem);
-            }
-            store = local;
+        LocalPhrases store = new LocalPhrases(this, new File(getDataFolder(), "phrases.yml"));
+        String problem = store.load();
+        if (problem != null) {
+            getLogger().warning(problem);
         }
         blindness = new DialogBlindness(this, getConfig().getBoolean("phrase-perso.aveugler-pendant-dialogues", true));
         Dialogs dialogs = new Dialogs(this, blindness);
@@ -101,46 +83,16 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         if (blindness != null) {
             blindness.shutdown();
         }
-        if (net != null) {
-            net.close();
-        }
         saveCounters();
     }
 
-    /** Écrit les compteurs du jour (sans SHNetwork) ; une erreur d'écriture est journalisée, rien d'autre n'est touché. */
+    /** Écrit les compteurs du jour ; une erreur d'écriture est journalisée, rien d'autre n'est touché. */
     private void saveCounters() {
         if (counters == null) return;
         try {
             counters.save();
         } catch (IOException e) {
             getLogger().log(Level.WARNING, "compteurs.yml non écrit, les bienvenues du jour seront perdues au prochain redémarrage : " + e);
-        }
-    }
-
-    /**
-     * Passe en mode réseau si SHNetwork est installé et 'reseau.actif' est vrai. Les classes qui touchent à SHNetwork
-     * ne sont résolues qu'ici : sans lui, rien n'est chargé et le plugin garde son fonctionnement d'origine.
-     */
-    private void enableNetwork() {
-        if (!getConfig().getBoolean("reseau.actif", true)) return;
-        if (!Bukkit.getPluginManager().isPluginEnabled("SHNetwork")) return;
-        WelcomeDatabase db = null;
-        try {
-            NetBus bus = ShNetworkBus.open();
-            db = new WelcomeDatabase(
-                getConfig().getString("reseau.base-de-donnees.url"),
-                getConfig().getString("reseau.base-de-donnees.utilisateur"),
-                getConfig().getString("reseau.base-de-donnees.mot-de-passe"),
-                Math.max(250, getConfig().getInt("reseau.base-de-donnees.delai-ms", 3000)),
-                getConfig().getString("reseau.premiere-connexion.table", "Global.sh_track_firstseen"));
-            NetworkWelcome welcome = new NetworkWelcome(this, bus, db, getConfig().getString("reseau.canal", "welcome"));
-            net = welcome;
-            welcome.enable();
-            getLogger().info("SHNetwork détecté : nouveaux joueurs et accueils partagés entre les serveurs, en base.");
-        } catch (RuntimeException | LinkageError e) {
-            net = null;
-            if (db != null) db.close();
-            getLogger().log(Level.SEVERE, "SHNetwork présent mais inutilisable, accueils locaux à ce serveur : " + e);
         }
     }
 
@@ -180,11 +132,6 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         }
     }
 
-    private Map<String, Object> networkSettings() {
-        ConfigurationSection section = getConfig().getConfigurationSection("reseau");
-        return section == null ? Map.of() : section.getValues(true);
-    }
-
     /**
      * Relit config.yml et messages.yml. Un fichier illisible laisse tout en l'état : l'erreur (fichier, ligne,
      * problème) est donnée à l'expéditeur et à la console. Les accueils en attente et les compteurs de bienvenues
@@ -213,9 +160,6 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
             blindness.setEnabled(getConfig().getBoolean("phrase-perso.aveugler-pendant-dialogues", true));
         }
         sender.sendMessage(color(message("reload")));
-        if (!networkSettings().equals(startNetworkSettings)) {
-            sender.sendMessage(color(message("reload-network")));
-        }
     }
 
     String message(String key) {
@@ -241,18 +185,12 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         String name = player.getName();
 
         Bukkit.getScheduler().scheduleSyncDelayedTask(this, () -> {
-            if (net != null) {
-                // Joueur jamais vu sur ce serveur : le réseau décide s'il est vraiment nouveau
-                net.newcomerJoined(uuid, name);
-                return;
-            }
             announce(name, uuid, System.currentTimeMillis());
         }, Math.max(0L, getConfig().getLong("announce_delay_ticks")));
     }
 
     /**
      * Annonce un nouveau joueur aux joueurs de ce serveur et le garde en mémoire le temps qu'on puisse l'accueillir.
-     * Avec SHNetwork, l'annonce arrive du bus sur chaque serveur.
      */
     void announce(String newName, UUID uuid, long joinTime) {
         String rawMessage = sanitizeMessage(message("clickable_message"))
@@ -361,10 +299,6 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     private void handleWelcomeCommand(Player player, String[] args) {
         String targetName = args.length > 0 ? String.join(" ", args) : null;
-        if (net != null) {
-            net.welcome(player, targetName);
-            return;
-        }
         NewPlayerEntry entry = null;
 
         if (targetName != null) {
@@ -432,19 +366,6 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
             .filter(e -> !e.welcomers.contains(welcomer))
             .max(Comparator.comparingLong(e -> e.joinTime))
             .orElse(null);
-    }
-
-    NewPlayerEntry entryNamed(String name) {
-        return newPlayers.get(name.toLowerCase());
-    }
-
-    /** Garde en mémoire un nouveau joueur connu par la base mais dont l'annonce n'est pas arrivée sur ce serveur. */
-    NewPlayerEntry remember(String name, UUID uuid, long joinTime) {
-        return newPlayers.computeIfAbsent(name.toLowerCase(), k -> new NewPlayerEntry(name, uuid, joinTime));
-    }
-
-    void forget(NewPlayerEntry entry) {
-        newPlayers.remove(entry.playerName.toLowerCase());
     }
 
     /** Vrai quand le délai pour accueillir ce joueur est dépassé. */

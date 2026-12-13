@@ -20,28 +20,15 @@ Utilisé sur : **Opale**.
 
 ## Dépendances
 
-- Optionnelles : `SHLogs`, `SHNetwork` (plusieurs serveurs de jeu, voir plus bas), `ViaVersion` (version du client, pour choisir entre fenêtre et chat)
+- Optionnelles : `SHLogs`, `ViaVersion` (version du client, pour choisir entre fenêtre et chat)
 
 ## Limite quotidienne
 
-`daily_limit` bienvenues récompensées par joueur et par jour. Le compteur repart de zéro **à minuit** (heure du serveur) et **survit aux redémarrages** : sans SHNetwork il est écrit dans `plugins/SHWelcome/compteurs.yml` (le jour en cours seulement, écrit à chaque bienvenue récompensée et à l'arrêt), avec SHNetwork il est en base (`welcome_daily`).
+`daily_limit` bienvenues récompensées par joueur et par jour. Le compteur repart de zéro **à minuit** (heure du serveur) et **survit aux redémarrages** : il est écrit dans `plugins/SHWelcome/compteurs.yml` (le jour en cours seulement, écrit à chaque bienvenue récompensée et à l'arrêt).
 
 ## Logs
 
 Chaque bienvenue récompensée est écrite dans SHLogs, dans le fichier `bienvenues` (`log_file`). Le texte de la ligne se règle avec `reward_log_format` et la récompense affichée avec `reward_log_text`. Une bienvenue sans récompense (limite quotidienne atteinte) n'est pas écrite. Sans SHLogs, la ligne est écrite dans la console.
-
-## Plusieurs serveurs de jeu (SHNetwork)
-
-Sans SHNetwork, ou avec `reseau.actif: false`, chaque serveur annonce les joueurs qui arrivent pour la première fois chez lui et compte les accueils du jour dans `plugins/SHWelcome/compteurs.yml`.
-
-Avec SHNetwork, le plugin décide pour tout le réseau :
-
-- **Nouveau joueur** : un joueur jamais vu sur ce serveur n'est annoncé que si sa première connexion au réseau date de moins de `reseau.premiere-connexion.duree-max-minutes` (registre `Global.sh_track_firstseen`, tenu par SHPlayerTrack) et qu'aucun autre serveur ne l'a déjà annoncé (`INSERT IGNORE` dans `welcome_announced`). Un vieux compte qui découvre un serveur n'est donc pas accueilli, et un nouveau joueur qui passe d'un serveur à l'autre n'est annoncé qu'une fois.
-- **Annonce** : le serveur qui gagne la réservation la publie sur le canal `reseau.canal` ; chaque serveur affiche le message cliquable à ses joueurs. Un `/bienvenue` tapé sur l'autre serveur marche, la bienvenue est relayée par le chat du réseau.
-- **Accueils** : un joueur n'accueille qu'une fois chaque nouveau joueur (`INSERT IGNORE` dans `welcome_welcomes`) et la limite `daily_limit` par jour se compte en base (`welcome_daily`), quel que soit le serveur où il clique. La réservation, le décompte et la décision de récompenser se font dans une seule transaction.
-- **Base indisponible** : l'accueil est refusé avec un message, rien n'est compté.
-
-Tables dans la base du réseau, créées au démarrage si l'utilisateur a le droit CREATE (`sql/schema.sql` pour le faire à la main) : `welcome_announced`, `welcome_welcomes`, `welcome_daily`. Les lignes de plus de `reseau.conservation-jours` jours sont supprimées au démarrage.
 
 ## Message de bienvenue personnalisé
 
@@ -49,7 +36,7 @@ Un joueur qui a la permission `shwelcome.personnaliser` (un grade) écrit sa pro
 
 La phrase doit contenir `{joueur}` (remplacé par le pseudo du nouveau joueur). Elle est refusée si elle commence par `/`, dépasse la longueur maximale ou contient un lien, une adresse de site ou de serveur, une IP (expressions de `phrase-perso.interdits`). Les couleurs sont retirées. Un champ vide revient aux phrases du serveur. Les clients trop anciens pour les fenêtres (avant 1.21.6) écrivent la phrase dans le chat.
 
-Chaque phrase écrite, retirée ou effacée par le staff est notée dans le journal des bienvenues. Les phrases sont gardées dans `phrases.yml`, ou en base (table `welcome_phrases`) avec SHNetwork.
+Chaque phrase écrite, retirée ou effacée par le staff est notée dans le journal des bienvenues. Les phrases sont gardées dans `phrases.yml`.
 
 ## Commandes
 
@@ -59,7 +46,7 @@ Chaque phrase écrite, retirée ou effacée par le staff est notée dans le jour
 | `/shwelcome ouvrir <pseudo>` | — | Ouvre à ce joueur la fenêtre de son message de bienvenue (refusé sans `shwelcome.personnaliser`). | `shwelcome.admin.ouvrir` |
 | `/shwelcome voir <pseudo>` | — | Affiche le message de bienvenue de ce joueur. | `shwelcome.admin.voir` |
 | `/shwelcome effacer <pseudo>` | — | Efface le message de bienvenue de ce joueur (noté dans le journal). | `shwelcome.admin.effacer` |
-| `/shwelcome reload` | — | Recharge `config.yml` et `messages.yml` (console comprise). Un fichier YAML invalide laisse l'ancienne configuration en place et affiche le fichier et la ligne de l'erreur. Les accueils en attente et les compteurs ne sont pas touchés ; la section `reseau` demande un redémarrage. | `shwelcome.admin.reload` |
+| `/shwelcome reload` | — | Recharge `config.yml` et `messages.yml` (console comprise). Un fichier YAML invalide laisse l'ancienne configuration en place et affiche le fichier et la ligne de l'erreur. Les accueils en attente et les compteurs ne sont pas touchés. | `shwelcome.admin.reload` |
 
 ## Permissions
 

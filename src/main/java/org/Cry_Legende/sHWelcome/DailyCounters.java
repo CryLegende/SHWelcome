@@ -21,8 +21,6 @@ import java.util.UUID;
 /**
  * Bienvenues récompensées par joueur depuis minuit (heure du serveur), gardées dans un fichier : un redémarrage ne
  * remet rien à zéro, seul le changement de jour le fait. Le fichier ne contient que le jour en cours.
- *
- * <p>Utilisé sans SHNetwork ; avec SHNetwork, le décompte est en base (voir {@code WelcomeDatabase}).</p>
  */
 final class DailyCounters {
 
