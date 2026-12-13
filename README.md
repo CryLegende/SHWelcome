@@ -68,9 +68,6 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 plugins/SHWelcome/
 ├── <a href="src/main/resources/config.yml">config.yml</a>
 └── <a href="src/main/resources/messages.yml">messages.yml</a>
-
-sql/
-└── <a href="sql/schema.sql">schema.sql</a>
 </pre>
 
 ## Compilation
