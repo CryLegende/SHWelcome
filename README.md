@@ -48,6 +48,8 @@ Chaque phrase écrite, retirée ou effacée par le staff est notée dans le jour
 | `/shwelcome effacer <pseudo>` | — | Efface le message de bienvenue de ce joueur (noté dans le journal). | `shwelcome.admin.effacer` |
 | `/shwelcome reload` | — | Recharge `config.yml` et `messages.yml` (console comprise). Un fichier YAML invalide laisse l'ancienne configuration en place et affiche le fichier et la ligne de l'erreur. Les accueils en attente et les compteurs ne sont pas touchés. | `shwelcome.admin.reload` |
 
+Un nouveau joueur ne peut pas s'accueillir lui-même.
+
 ## Permissions
 
 | Permission | Description | Par défaut |

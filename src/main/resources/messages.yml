@@ -28,6 +28,9 @@ clickable_command: '/bienvenue "%player%"'
 # Aucun nouveau joueur à accueillir.
 no_new_players: "&7&l« &c&lSH &8&l» &7Aucun nouveau joueur à accueillir."
 
+# Le joueur tape son propre pseudo.
+cannot_welcome_self: "&7&l« &c&lSH &8&l» &7Vous ne pouvez pas vous souhaiter la bienvenue à vous-même."
+
 # Le délai pour accueillir ce joueur est dépassé.
 cooldown_expired: "&7&l« &c&lSH &8&l» &7Trop tard pour accueillir ce joueur."
 

@@ -304,6 +304,10 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         if (targetName != null) {
             // Nettoyage des guillemets et caractères spéciaux
             targetName = cleanName(targetName);
+            if (targetName.equalsIgnoreCase(player.getName())) {
+                player.sendMessage(color(message("cannot_welcome_self")));
+                return;
+            }
             entry = newPlayers.get(targetName.toLowerCase());
         } else {
             entry = latestEntryFor(player.getUniqueId());
@@ -362,8 +366,13 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     /** Nouveau joueur encore accueillable que ce joueur n'a pas accueilli, le dernier arrivé. */
     NewPlayerEntry latestEntryFor(UUID welcomer) {
-        return newPlayers.values().stream()
-            .filter(e -> !e.welcomers.contains(welcomer))
+        return latest(newPlayers.values(), welcomer);
+    }
+
+    /** Le dernier arrivé que ce joueur peut encore accueillir : jamais lui-même. */
+    static NewPlayerEntry latest(Collection<NewPlayerEntry> entries, UUID welcomer) {
+        return entries.stream()
+            .filter(e -> !e.uuid.equals(welcomer) && !e.welcomers.contains(welcomer))
             .max(Comparator.comparingLong(e -> e.joinTime))
             .orElse(null);
     }
