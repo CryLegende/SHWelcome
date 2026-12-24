@@ -3,7 +3,7 @@ package org.Cry_Legende.sHWelcome;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
@@ -128,8 +128,7 @@ final class Espion {
      * couleur ou un autre %nom% dans le texte d'un joueur reste du texte.
      */
     static Component poser(String modele, String joueur, Map<String, String> valeurs) {
-        Component composant = LegacyComponentSerializer.legacyAmpersand()
-                .deserialize(modele.replace("%joueur%", joueur));
+        Component composant = Couleurs.composant(modele.replace("%joueur%", joueur));
         if (!VALEURS.matcher(modele).find()) {
             return composant;
         }

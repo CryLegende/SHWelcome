@@ -13,7 +13,7 @@ import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.ViaSupport;
 import org.bukkit.entity.Player;
@@ -54,8 +54,6 @@ final class Dialogs implements Listener {
 
     private static final int WIDTH = 300;
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
-        .character('&').hexColors().build();
 
     /**
      * Ce que le plugin fait quand le joueur répond. Appelé sur le fil principal.
@@ -98,22 +96,11 @@ final class Dialogs implements Listener {
 
     // ------------------------------------------------------------------ disponibilité
 
-    /**
-     * Dialogues activés dans la config et client assez récent. Sans ViaVersion tous les clients ont la version du
-     * serveur , donc le dialogue est toujours possible.
-     */
+    /** Dialogues activés dans la config et client assez récent ; une version inconnue est celle du serveur, donc récente. */
     boolean supported(Player player) {
-        if (!plugin.getConfig().getBoolean("phrase-perso.dialogues.actif", true)) {
-            return false;
-        }
-        try {
-            if (!plugin.getServer().getPluginManager().isPluginEnabled("ViaVersion")) {
-                return true;
-            }
-            return ViaSupport.protocol(player) >= plugin.getConfig().getInt("phrase-perso.dialogues.min-protocol", 771);
-        } catch (RuntimeException | LinkageError e) {
-            return false;
-        }
+        int version = ViaSupport.protocol(player);
+        return plugin.getConfig().getBoolean("phrase-perso.dialogues.actif", true)
+            && (version <= 0 || version >= plugin.getConfig().getInt("phrase-perso.dialogues.min-protocol", 771));
     }
 
     // ------------------------------------------------------------------ affichage
@@ -160,18 +147,18 @@ final class Dialogs implements Listener {
 
     private Dialog build(String kind, String token, Screen screen) {
         List<DialogBody> body = new ArrayList<>();
-        body.add(DialogBody.plainMessage(LEGACY.deserialize(screen.title()), WIDTH));
+        body.add(DialogBody.plainMessage(Couleurs.composant(screen.title()), WIDTH));
         if (screen.error() != null && !screen.error().isEmpty()) {
-            body.add(DialogBody.plainMessage(LEGACY.deserialize(screen.error()), WIDTH));
+            body.add(DialogBody.plainMessage(Couleurs.composant(screen.error()), WIDTH));
         }
         for (String line : screen.body()) {
-            body.add(DialogBody.plainMessage(LEGACY.deserialize(line), WIDTH));
+            body.add(DialogBody.plainMessage(Couleurs.composant(line), WIDTH));
         }
         List<DialogInput> inputs = new ArrayList<>();
         Field field = screen.field();
         if (field != null) {
             int max = Math.max(1, field.maxLength());
-            TextDialogInput.Builder input = DialogInput.text(FIELD, LEGACY.deserialize(field.label())).width(WIDTH).maxLength(max);
+            TextDialogInput.Builder input = DialogInput.text(FIELD, Couleurs.composant(field.label())).width(WIDTH).maxLength(max);
             String initial = field.initial();
             if (initial != null && !initial.isEmpty()) {
                 // le client refuse (et déconnecte) un texte initial plus long que la limite
@@ -186,9 +173,9 @@ final class Dialogs implements Listener {
             .body(body)
             .inputs(inputs)
             .build();
-        ActionButton yes = ActionButton.builder(LEGACY.deserialize(screen.yes()))
+        ActionButton yes = ActionButton.builder(Couleurs.composant(screen.yes()))
             .action(DialogAction.customClick(key(kind, token, VALIDATE), null)).build();
-        ActionButton no = ActionButton.builder(LEGACY.deserialize(screen.no()))
+        ActionButton no = ActionButton.builder(Couleurs.composant(screen.no()))
             .action(DialogAction.customClick(key(kind, token, CANCEL), null)).build();
         return Dialog.create(factory -> factory.empty().base(base).type(DialogType.confirmation(yes, no)));
     }
@@ -295,7 +282,7 @@ final class Dialogs implements Listener {
         }
         Taken taken = take(player.getUniqueId(), parts[0], parts[1], System.nanoTime());
         if (taken.outcome() == Outcome.EXPIRED) {
-            player.sendMessage(LEGACY.deserialize(plugin.message("phrase-perso.expire")));
+            player.sendMessage(Couleurs.composant(plugin.message("phrase-perso.expire")));
             return;
         }
         if (taken.outcome() != Outcome.OK) {
@@ -307,7 +294,7 @@ final class Dialogs implements Listener {
             taken.pending().reaction().accept(player, confirmed, confirmed ? (text == null ? "" : text) : null);
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.WARNING, "Dialogue « " + parts[0] + " » de " + player.getName() + " : " + e, e);
-            player.sendMessage(LEGACY.deserialize(plugin.message("phrase-perso.erreur")));
+            player.sendMessage(Couleurs.composant(plugin.message("phrase-perso.erreur")));
         }
     }
 }

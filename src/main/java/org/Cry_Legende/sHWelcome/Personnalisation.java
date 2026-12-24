@@ -3,11 +3,11 @@ package org.Cry_Legende.sHWelcome;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.Cry_Legende.sHWelcome.utils.ActionLog;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.List;
@@ -28,7 +28,7 @@ final class Personnalisation implements Listener {
     private static final String KIND = "phrase";
 
     private final SHWelcome plugin;
-    private final PhraseStore store;
+    private final LocalPhrases store;
     private final Dialogs dialogs;
     /** Avertit le staff quand un joueur écrit ou retire sa phrase. */
     private final Espion espion;
@@ -36,7 +36,7 @@ final class Personnalisation implements Listener {
     private final Map<UUID, Long> chatInput = new ConcurrentHashMap<>();
     private volatile PhraseRules rules;
 
-    Personnalisation(SHWelcome plugin, PhraseStore store, Dialogs dialogs) {
+    Personnalisation(SHWelcome plugin, LocalPhrases store, Dialogs dialogs) {
         this.plugin = plugin;
         this.store = store;
         this.dialogs = dialogs;
@@ -91,7 +91,7 @@ final class Personnalisation implements Listener {
         }
         String current = store.get(player.getUniqueId());
         String initial = current != null ? current : vars(plugin.message("phrase-perso.exemple"));
-        if (dialogs != null && dialogs.supported(player) && showDialog(player, null, initial)) {
+        if (dialogs.supported(player) && showDialog(player, null, initial)) {
             return;
         }
         askInChat(player);
@@ -161,7 +161,7 @@ final class Personnalisation implements Listener {
     }
 
     private void chatAnswer(Player player, String typed) {
-        if (!player.isOnline()) {
+        if (plugin.getServer().getPlayer(player.getUniqueId()) != player) {
             return;
         }
         String lower = typed.toLowerCase(Locale.ROOT);
@@ -191,55 +191,42 @@ final class Personnalisation implements Listener {
 
     private void save(Player player, String phrase) {
         String before = store.get(player.getUniqueId());
-        store.save(player.getUniqueId(), player.getName(), phrase, ok -> {
-            if (!ok) {
-                player.sendMessage(plugin.color(plugin.message("phrase-perso.echec")));
-                return;
+        if (!store.save(player.getUniqueId(), player.getName(), phrase)) {
+            player.sendMessage(plugin.color(plugin.message("phrase-perso.echec")));
+            return;
+        }
+        if (phrase.isEmpty()) {
+            if (before != null) {
+                log(plugin.message("phrase-perso.journal-retiree"), player.getName(), before);
+                espion.phraseRetiree(player, before);
             }
-            if (phrase.isEmpty()) {
-                if (before != null) {
-                    log(plugin.message("phrase-perso.journal-retiree"), player.getName(), before);
-                    espion.phraseRetiree(player, before);
-                }
-                player.sendMessage(plugin.color(plugin.message("phrase-perso.retiree")));
-                return;
-            }
-            log(plugin.message("phrase-perso.journal-ecrite"), player.getName(), phrase);
-            String apercu = rules.apply(phrase, player.getName());
-            espion.phraseEcrite(player, before, phrase, apercu);
-            player.sendMessage(plugin.color(plugin.message("phrase-perso.enregistree")
-                .replace("%apercu%", apercu)));
-        });
+            player.sendMessage(plugin.color(plugin.message("phrase-perso.retiree")));
+            return;
+        }
+        log(plugin.message("phrase-perso.journal-ecrite"), player.getName(), phrase);
+        String apercu = rules.apply(phrase, player.getName());
+        espion.phraseEcrite(player, before, phrase, apercu);
+        player.sendMessage(plugin.color(plugin.message("phrase-perso.enregistree").replace("%apercu%", apercu)));
     }
 
     // ------------------------------------------------------------------ staff : /shwelcome voir | effacer
 
-    void show(org.bukkit.command.CommandSender sender, String name) {
-        store.find(name, lookup -> {
-            if (!lookup.ok()) {
-                sender.sendMessage(plugin.color(plugin.message("phrase-perso.echec")));
-            } else if (lookup.entry() == null) {
-                sender.sendMessage(plugin.color(plugin.message("phrase-perso.staff-aucune").replace("%joueur%", name)));
-            } else {
-                sender.sendMessage(plugin.color(plugin.message("phrase-perso.staff-voir")
-                    .replace("%joueur%", lookup.entry().name()).replace("%phrase%", lookup.entry().phrase())));
-            }
-        });
+    void show(CommandSender sender, String name) {
+        LocalPhrases.Entry entry = store.find(name);
+        sender.sendMessage(plugin.color(entry == null ? plugin.message("phrase-perso.staff-aucune").replace("%joueur%", name)
+            : plugin.message("phrase-perso.staff-voir").replace("%joueur%", entry.name()).replace("%phrase%", entry.phrase())));
     }
 
-    void erase(org.bukkit.command.CommandSender sender, String name) {
-        store.delete(name, lookup -> {
-            if (!lookup.ok()) {
-                sender.sendMessage(plugin.color(plugin.message("phrase-perso.echec")));
-            } else if (lookup.entry() == null) {
-                sender.sendMessage(plugin.color(plugin.message("phrase-perso.staff-aucune").replace("%joueur%", name)));
-            } else {
-                log(plugin.message("phrase-perso.journal-effacee").replace("%staff%", sender.getName()),
-                    lookup.entry().name(), lookup.entry().phrase());
-                sender.sendMessage(plugin.color(plugin.message("phrase-perso.staff-effacee")
-                    .replace("%joueur%", lookup.entry().name())));
-            }
-        });
+    void erase(CommandSender sender, String name) {
+        LocalPhrases.Entry entry = store.delete(name);
+        if (!store.writable()) {
+            sender.sendMessage(plugin.color(plugin.message("phrase-perso.echec")));
+        } else if (entry == null) {
+            sender.sendMessage(plugin.color(plugin.message("phrase-perso.staff-aucune").replace("%joueur%", name)));
+        } else {
+            log(plugin.message("phrase-perso.journal-effacee").replace("%staff%", sender.getName()), entry.name(), entry.phrase());
+            sender.sendMessage(plugin.color(plugin.message("phrase-perso.staff-effacee").replace("%joueur%", entry.name())));
+        }
     }
 
     private void log(String format, String player, String phrase) {
@@ -253,26 +240,14 @@ final class Personnalisation implements Listener {
         return text.replace("%variable%", r.variable()).replace("%max%", String.valueOf(r.maxLength()));
     }
 
-    // ------------------------------------------------------------------ connexion
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent event) {
-        if (event.getPlayer().hasPermission(PERMISSION)) {
-            store.joined(event.getPlayer().getUniqueId());
-        }
-    }
-
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         chatInput.remove(event.getPlayer().getUniqueId());
-        store.quit(event.getPlayer().getUniqueId());
     }
 
     void close() {
         chatInput.clear();
-        if (dialogs != null) {
-            dialogs.clear();
-        }
-        store.close();
+        dialogs.clear();
+        store.write();
     }
 }

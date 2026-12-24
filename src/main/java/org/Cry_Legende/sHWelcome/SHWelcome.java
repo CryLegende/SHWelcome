@@ -1,28 +1,43 @@
 package org.Cry_Legende.sHWelcome;
 
-import net.md_5.bungee.api.chat.*;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import org.Cry_Legende.sHWelcome.utils.ActionLog;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.FichierYaml;
 import org.Cry_Legende.socle.Socle;
-import org.bukkit.*;
-import org.bukkit.command.*;
-import org.Cry_Legende.sHWelcome.utils.ActionLog;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.event.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.time.*;
-import java.util.*;
+import java.nio.file.Files;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 
 public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
@@ -71,12 +86,6 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         getServer().getPluginManager().registerEvents(dialogs, this);
         perso = new Personnalisation(this, store, dialogs);
         getServer().getPluginManager().registerEvents(perso, this);
-        // rechargement à chaud : les joueurs déjà là retrouvent leur phrase
-        for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online.hasPermission(Personnalisation.PERMISSION)) {
-                store.joined(online.getUniqueId());
-            }
-        }
     }
 
     @Override
@@ -115,24 +124,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
             return FichierConfig.charger(this, name);
         } catch (IOException | InvalidConfigurationException e) {
             getLogger().warning(name + " illisible, " + what + " du jar utilisés : " + e.getMessage());
-            YamlConfiguration jar = new YamlConfiguration();
-            try (InputStream in = getResource(name)) {
-                if (in != null) {
-                    jar.load(new InputStreamReader(in, StandardCharsets.UTF_8));
-                }
-            } catch (IOException | InvalidConfigurationException ex) {
-                getLogger().warning(name + " par défaut illisible : " + ex.getMessage());
-            }
-            return jar;
-        }
-    }
-
-    /** Relit un fichier déjà vérifié par {@link ReloadException#read} et y ajoute les options nouvelles du jar. */
-    private YamlConfiguration reload(String name) throws ReloadException {
-        try {
-            return FichierConfig.charger(this, name);
-        } catch (IOException | InvalidConfigurationException e) {
-            throw new ReloadException(name, 0, String.valueOf(e.getMessage()));
+            return YamlConfiguration.loadConfiguration(new InputStreamReader(getResource(name), StandardCharsets.UTF_8));
         }
     }
 
@@ -144,26 +136,38 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
     void reloadFiles(CommandSender sender) {
         YamlConfiguration loadedConfig;
         YamlConfiguration loadedMessages;
+        String current = "config.yml";
         try {
-            ReloadException.read(new File(getDataFolder(), "config.yml"));
-            ReloadException.read(new File(getDataFolder(), "messages.yml"));
-            loadedConfig = reload("config.yml");
-            loadedMessages = reload("messages.yml");
-        } catch (ReloadException e) {
-            getLogger().warning("Rechargement refusé, ancienne configuration conservée : " + e.getMessage());
-            sender.sendMessage(color(message("reload-failed")
-                .replace("%file%", e.file()).replace("%line%", e.line()).replace("%error%", e.problem())));
+            // les deux sont vérifiés avant que l'un d'eux reçoive ses options nouvelles
+            check("config.yml");
+            check("messages.yml");
+            loadedConfig = FichierConfig.charger(this, "config.yml");
+            current = "messages.yml";
+            loadedMessages = FichierConfig.charger(this, "messages.yml");
+        } catch (FichierYaml.Illisible e) {
+            refuseReload(sender, e.fichier(), e.ligne() > 0 ? String.valueOf(e.ligne()) : "?", e.probleme());
+            return;
+        } catch (IOException | InvalidConfigurationException e) {
+            refuseReload(sender, current, "?", String.valueOf(e.getMessage()));
             return;
         }
         config = loadedConfig;
         messages = loadedMessages;
-        if (perso != null) {
-            perso.reload();
-        }
-        if (blindness != null) {
-            blindness.setEnabled(getConfig().getBoolean("phrase-perso.aveugler-pendant-dialogues", true));
-        }
+        perso.reload();
+        blindness.setEnabled(getConfig().getBoolean("phrase-perso.aveugler-pendant-dialogues", true));
         sender.sendMessage(color(message("reload")));
+    }
+
+    private void check(String name) throws IOException {
+        File file = new File(getDataFolder(), name);
+        if (file.isFile()) {
+            FichierYaml.lire(name, Files.readString(file.toPath(), StandardCharsets.UTF_8));
+        }
+    }
+
+    private void refuseReload(CommandSender sender, String file, String line, String problem) {
+        getLogger().warning("Rechargement refusé, ancienne configuration conservée : " + file + " ligne " + line + " : " + problem);
+        sender.sendMessage(color(message("reload-failed").replace("%file%", file).replace("%line%", line).replace("%error%", problem)));
     }
 
     String message(String key) {
@@ -200,26 +204,14 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
      * Annonce un nouveau joueur aux joueurs de ce serveur et le garde en mémoire le temps qu'on puisse l'accueillir.
      */
     void announce(String newName, UUID uuid, long joinTime) {
-        String rawMessage = sanitizeMessage(message("clickable_message"))
-            .replace("%player%", newName);
-
-        TextComponent component = new TextComponent(TextComponent.fromLegacyText(
-            ChatColor.translateAlternateColorCodes('&', rawMessage)
-        ));
-
-        component.setClickEvent(new ClickEvent(
-            ClickEvent.Action.RUN_COMMAND,
-            message("clickable_command").replace("%player%", newName)
-        ));
-
-        component.setHoverEvent(new HoverEvent(
-            HoverEvent.Action.SHOW_TEXT,
-            new ComponentBuilder().append(TextComponent.fromLegacyText(color(message("clickable_hover").replace("%player%", newName)))).create()
-        ));
-
-        Bukkit.getOnlinePlayers().stream()
-            .filter(p -> !p.getName().equalsIgnoreCase(newName))
-            .forEach(p -> p.spigot().sendMessage(component));
+        Component line = Couleurs.composant(message("clickable_message").replace("%player%", newName))
+            .clickEvent(ClickEvent.runCommand(message("clickable_command").replace("%player%", newName)))
+            .hoverEvent(HoverEvent.showText(Couleurs.composant(message("clickable_hover").replace("%player%", newName))));
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.getUniqueId().equals(uuid)) {
+                online.sendMessage(line);
+            }
+        }
 
         newPlayers.put(newName.toLowerCase(), new NewPlayerEntry(newName, uuid, joinTime));
     }
@@ -251,7 +243,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
             sender.sendMessage(color(message("no-permission")));
         } else if (args.length >= 1 && args[0].equalsIgnoreCase("reload") && allowed.contains("reload")) {
             reloadFiles(sender);
-        } else if (args.length == 2 && allowed.contains(args[0].toLowerCase(Locale.ROOT)) && perso != null) {
+        } else if (args.length == 2 && allowed.contains(args[0].toLowerCase(Locale.ROOT))) {
             String name = cleanName(args[1]);
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "ouvrir" -> {
@@ -288,7 +280,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String label, String[] args) {
         if (!cmd.getName().equalsIgnoreCase("shwelcome")) {
-            return null; // /bienvenue : pseudos des joueurs en ligne
+            return args.length == 1 && sender instanceof Player player ? newcomersFor(player.getUniqueId(), args[0]) : List.of();
         }
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
@@ -360,6 +352,14 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         return typed.replace("\"", "").replace("\\", "");
     }
 
+    /** Pseudos des nouveaux que ce joueur peut encore accueillir et qui commencent par ce qu'il a tapé. */
+    private List<String> newcomersFor(UUID welcomer, String typed) {
+        String start = cleanName(typed).toLowerCase(Locale.ROOT);
+        return newPlayers.values().stream()
+            .filter(e -> !e.uuid.equals(welcomer) && !e.welcomers.contains(welcomer) && !isExpired(e))
+            .map(e -> e.playerName).filter(name -> name.toLowerCase(Locale.ROOT).startsWith(start)).sorted().toList();
+    }
+
     /** Nouveau joueur encore accueillable que ce joueur n'a pas accueilli, le dernier arrivé. */
     NewPlayerEntry latestEntryFor(UUID welcomer) {
         return latest(newPlayers.values(), welcomer);
@@ -384,7 +384,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     /** Le joueur écrit dans le chat une ligne de bienvenue au nouveau joueur. */
     void greet(Player welcomer, String newPlayerName) {
-        String own = perso == null ? null : perso.phraseFor(welcomer, sanitizeMessage(newPlayerName));
+        String own = perso.phraseFor(welcomer, newPlayerName);
         if (own != null) {
             welcomer.chat(sanitizeMessage(own));
             return;
@@ -393,10 +393,8 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         if (messages.isEmpty()) {
             return;
         }
-        String msg = messages.get(new Random().nextInt(messages.size()))
-            .replace("%new_player%", sanitizeMessage(newPlayerName));
-        // Envoi sécurisé du message
-        welcomer.chat(sanitizeMessage(msg));
+        welcomer.chat(sanitizeMessage(messages.get(ThreadLocalRandom.current().nextInt(messages.size()))
+            .replace("%new_player%", newPlayerName)));
     }
 
     /** Commandes de récompense, puis ligne dans SHLogs. */
@@ -413,18 +411,16 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
                 .replace("%reward%", getConfig().getString("reward_log_text", "2 tokens et 5 EXP de network")));
     }
 
-    private String sanitizeMessage(String message) {
-        return ChatColor.stripColor(message);
+    /** Texte à dire dans le chat : un § ou un caractère de contrôle déconnecterait le joueur qui le dit. */
+    private static String sanitizeMessage(String message) {
+        return message.replaceAll("§.|[\\p{Cntrl}§]", "");
     }
 
     private void cleanupExpiredPlayers() {
-        long currentTime = System.currentTimeMillis();
-        newPlayers.entrySet().removeIf(entry ->
-            currentTime - entry.getValue().joinTime > getConfig().getInt("cooldown_seconds") * 1000L
-        );
+        newPlayers.values().removeIf(this::isExpired);
     }
 
     String color(String text) {
-        return ChatColor.translateAlternateColorCodes('&', text);
+        return Couleurs.codes(text);
     }
 }

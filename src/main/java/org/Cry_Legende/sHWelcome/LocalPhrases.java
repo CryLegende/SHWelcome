@@ -10,18 +10,21 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
- * Phrases gardées dans phrases.yml. Le fichier est lu une fois au démarrage, puis réécrit en
+ * Phrases de bienvenue écrites par les joueurs, gardées dans phrases.yml. Le fichier est lu une fois au démarrage, puis réécrit en
  * entier hors du fil principal après chaque changement (fichier temporaire puis renommage : jamais à moitié écrit).
  */
-final class LocalPhrases implements PhraseStore {
+final class LocalPhrases {
+
+    /** Phrase d'un joueur et le pseudo qu'il avait en l'écrivant. */
+    record Entry(UUID uuid, String name, String phrase) {
+    }
 
     private final Plugin plugin;
     private final File file;
@@ -29,6 +32,8 @@ final class LocalPhrases implements PhraseStore {
     private final Object writeLock = new Object();
     // phrases.yml illisible au démarrage : rien n'est réécrit, pour ne pas l'écraser
     private volatile boolean broken;
+    // Un changement n'est pas encore dans le fichier
+    private boolean dirty;
 
     LocalPhrases(Plugin plugin, File file) {
         this.plugin = plugin;
@@ -63,26 +68,21 @@ final class LocalPhrases implements PhraseStore {
         return null;
     }
 
-
-    @Override
-    public String get(UUID player) {
+    /** Phrase du joueur, ou null. */
+    String get(UUID player) {
         Entry entry = phrases.get(player);
         return entry == null ? null : entry.phrase();
     }
 
-    @Override
-    public void joined(UUID player) {
+    /** Faux si phrases.yml était illisible au démarrage : rien ne s'enregistre tant qu'il n'est pas réparé. */
+    boolean writable() {
+        return !broken;
     }
 
-    @Override
-    public void quit(UUID player) {
-    }
-
-    @Override
-    public void save(UUID player, String name, String phrase, Consumer<Boolean> done) {
+    /** Enregistre la phrase (vide : supprimée). Faux si elle ne peut pas être gardée. */
+    boolean save(UUID player, String name, String phrase) {
         if (broken) {
-            done.accept(false);
-            return;
+            return false;
         }
         if (phrase.isEmpty()) {
             phrases.remove(player);
@@ -90,25 +90,11 @@ final class LocalPhrases implements PhraseStore {
             phrases.put(player, new Entry(player, name, phrase));
         }
         writeLater();
-        done.accept(true);
+        return true;
     }
 
-    @Override
-    public void find(String name, Consumer<Lookup> done) {
-        done.accept(new Lookup(true, byName(name)));
-    }
-
-    @Override
-    public void delete(String name, Consumer<Lookup> done) {
-        Entry entry = byName(name);
-        if (entry != null && !broken) {
-            phrases.remove(entry.uuid());
-            writeLater();
-        }
-        done.accept(new Lookup(!broken, entry));
-    }
-
-    private Entry byName(String name) {
+    /** Phrase enregistrée sous ce pseudo, ou null. */
+    Entry find(String name) {
         for (Entry entry : phrases.values()) {
             if (entry.name().equalsIgnoreCase(name)) {
                 return entry;
@@ -117,22 +103,34 @@ final class LocalPhrases implements PhraseStore {
         return null;
     }
 
-    private void writeLater() {
-        if (plugin.isEnabled()) {
-            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, this::write);
-        } else {
-            write();
+    /** Supprime la phrase enregistrée sous ce pseudo ; rend celle qui a été supprimée, ou null. */
+    Entry delete(String name) {
+        Entry entry = broken ? null : find(name);
+        if (entry != null) {
+            phrases.remove(entry.uuid());
+            writeLater();
         }
+        return entry;
     }
 
-    private void write() {
+    private void writeLater() {
         synchronized (writeLock) {
-            Map<UUID, Entry> snapshot = new LinkedHashMap<>(phrases);
+            dirty = true;
+        }
+        plugin.getServer().getScheduler().runTaskAsynchronously(plugin, this::write);
+    }
+
+    /** Écrit le fichier s'il ne l'est pas déjà ; à l'arrêt, un changement qui attendait son tour n'est pas perdu. */
+    void write() {
+        synchronized (writeLock) {
+            if (!dirty) {
+                return;
+            }
             YamlConfiguration yaml = new YamlConfiguration();
-            yaml.options().setHeader(java.util.List.of(
+            yaml.options().setHeader(List.of(
                 "Phrases de bienvenue écrites par les joueurs (/settings, bouton Message de bienvenue).",
                 "Fichier tenu par le plugin : pour retirer une phrase, /shwelcome effacer <pseudo>."));
-            for (Entry entry : snapshot.values()) {
+            for (Entry entry : phrases.values()) {
                 yaml.set(entry.uuid() + ".pseudo", entry.name());
                 yaml.set(entry.uuid() + ".phrase", entry.phrase());
             }
@@ -140,13 +138,10 @@ final class LocalPhrases implements PhraseStore {
             try {
                 Files.writeString(tmp.toPath(), yaml.saveToString(), StandardCharsets.UTF_8);
                 Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                dirty = false;
             } catch (IOException e) {
                 plugin.getLogger().log(Level.WARNING, "phrases.yml non écrit : " + e);
             }
         }
-    }
-
-    @Override
-    public void close() {
     }
 }
