@@ -48,7 +48,7 @@ Chaque phrase écrite, retirée ou effacée par le staff est notée dans le jour
 | `/shwelcome effacer <pseudo>` | — | Efface le message de bienvenue de ce joueur (noté dans le journal). | `shwelcome.admin.effacer` |
 | `/shwelcome reload` | — | Recharge `config.yml` et `messages.yml` (console comprise). Un fichier YAML invalide laisse l'ancienne configuration en place et affiche le fichier et la ligne de l'erreur. Les accueils en attente et les compteurs ne sont pas touchés. | `shwelcome.admin.reload` |
 
-Un nouveau joueur ne peut pas s'accueillir lui-même.
+Un nouveau joueur ne peut pas s'accueillir lui-même. Avec Tab, `/bienvenue` propose les nouveaux qu'on peut encore accueillir. Un nouveau reparti aussitôt n'est pas annoncé.
 
 ## Permissions
 
@@ -60,6 +60,7 @@ Un nouveau joueur ne peut pas s'accueillir lui-même.
 | `shwelcome.admin.ouvrir` | `/shwelcome ouvrir`. | `op` |
 | `shwelcome.admin.voir` | `/shwelcome voir`. | `op` |
 | `shwelcome.admin.effacer` | `/shwelcome effacer`. | `op` |
+| `shwelcome.spy` | Prévenu dans le chat quand un joueur écrit ou retire son message de bienvenue, le texte au survol. | `op` |
 | `shwelcome.personnaliser` | Écrire son propre message de bienvenue. | `false` |
 
 ## Configuration

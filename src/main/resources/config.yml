@@ -25,6 +25,7 @@
 #   shwelcome.admin.ouvrir   /shwelcome ouvrir (op par défaut, la console l'a toujours).
 #   shwelcome.admin.voir     /shwelcome voir (op par défaut).
 #   shwelcome.admin.effacer  /shwelcome effacer (op par défaut).
+#   shwelcome.spy            Prévenu dans le chat quand un joueur écrit ou retire son message (op par défaut, voir phrase-perso.espion).
 #   shwelcome.personnaliser  Écrire son propre message de bienvenue (personne par défaut : à donner aux grades).
 #
 # Les textes envoyés aux joueurs sont dans 'messages.yml'.

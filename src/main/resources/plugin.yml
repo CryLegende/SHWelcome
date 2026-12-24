@@ -12,7 +12,8 @@ commands:
   bienvenue:
     description: Souhaiter la bienvenue à un nouveau joueur
     usage: /bienvenue [pseudo]
-    aliases: [b]
+    aliases:
+      - b
   shwelcome:
     description: Administration de SHWelcome.
     usage: /shwelcome <reload|ouvrir|voir|effacer> [pseudo]

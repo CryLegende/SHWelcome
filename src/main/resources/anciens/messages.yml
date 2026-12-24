@@ -1,0 +1,3 @@
+# Textes de versions d'avant. Au chargement, un texte du serveur encore identique à l'un d'eux prend celui de messages.yml ; un
+# texte changé par le staff reste tel quel.
+clickable_message: "&3&l« &6Cliquez ici &fpour souhaiter le bienvenue à &6%player% &b&l»"
