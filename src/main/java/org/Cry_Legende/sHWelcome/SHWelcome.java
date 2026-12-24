@@ -26,6 +26,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Clock;
@@ -148,7 +149,9 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
             refuseReload(sender, e.fichier(), e.ligne() > 0 ? String.valueOf(e.ligne()) : "?", e.probleme());
             return;
         } catch (IOException | InvalidConfigurationException e) {
-            refuseReload(sender, current, "?", String.valueOf(e.getMessage()));
+            // la cause dit la même chose sans le nom du fichier, donné à part
+            Throwable cause = e instanceof InvalidConfigurationException && e.getCause() != null ? e.getCause() : e;
+            refuseReload(sender, current, "?", String.valueOf(cause.getMessage()));
             return;
         }
         config = loadedConfig;
@@ -160,8 +163,12 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     private void check(String name) throws IOException {
         File file = new File(getDataFolder(), name);
-        if (file.isFile()) {
-            FichierYaml.lire(name, Files.readString(file.toPath(), StandardCharsets.UTF_8));
+        try {
+            if (file.isFile()) {
+                FichierYaml.lire(name, Files.readString(file.toPath(), StandardCharsets.UTF_8));
+            }
+        } catch (CharacterCodingException e) {
+            // pas en UTF-8 : FichierConfig le dit en clair juste après
         }
     }
 

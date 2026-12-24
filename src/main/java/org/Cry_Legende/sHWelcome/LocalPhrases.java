@@ -33,7 +33,7 @@ final class LocalPhrases {
     // phrases.yml illisible au démarrage : rien n'est réécrit, pour ne pas l'écraser
     private volatile boolean broken;
     // Un changement n'est pas encore dans le fichier
-    private boolean dirty;
+    private volatile boolean dirty;
 
     LocalPhrases(Plugin plugin, File file) {
         this.plugin = plugin;
@@ -114,9 +114,7 @@ final class LocalPhrases {
     }
 
     private void writeLater() {
-        synchronized (writeLock) {
-            dirty = true;
-        }
+        dirty = true;
         plugin.getServer().getScheduler().runTaskAsynchronously(plugin, this::write);
     }
 
@@ -126,6 +124,8 @@ final class LocalPhrases {
             if (!dirty) {
                 return;
             }
+            // baissé avant la copie : une phrase changée pendant l'écriture en demande une autre
+            dirty = false;
             YamlConfiguration yaml = new YamlConfiguration();
             yaml.options().setHeader(List.of(
                 "Phrases de bienvenue écrites par les joueurs (/settings, bouton Message de bienvenue).",
@@ -138,8 +138,8 @@ final class LocalPhrases {
             try {
                 Files.writeString(tmp.toPath(), yaml.saveToString(), StandardCharsets.UTF_8);
                 Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                dirty = false;
             } catch (IOException e) {
+                dirty = true;
                 plugin.getLogger().log(Level.WARNING, "phrases.yml non écrit : " + e);
             }
         }
