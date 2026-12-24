@@ -1,6 +1,9 @@
 package org.Cry_Legende.sHWelcome;
 
 import net.md_5.bungee.api.chat.*;
+import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.Cry_Legende.sHWelcome.utils.ActionLog;
@@ -35,6 +38,7 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
 
     @Override
     public void onEnable() {
+        Socle.demarrer(this);
         config = load("config.yml", "réglages");
         messages = load("messages.yml", "textes");
         getServer().getPluginManager().registerEvents(this, this);
