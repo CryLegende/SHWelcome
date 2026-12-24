@@ -11,8 +11,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -57,9 +59,9 @@ class DailyCountersTest {
         UUID other = UUID.randomUUID();
 
         DailyCounters before = new DailyCounters(file, clock);
-        before.increment(cry);
-        before.increment(cry);
-        before.increment(other);
+        before.tryTake(cry, 5);
+        before.tryTake(cry, 5);
+        before.tryTake(other, 5);
         before.save();
 
         clock.advance(Duration.ofHours(12)); // redémarrage à 22 h : rien n'est remis à zéro
@@ -75,12 +77,12 @@ class DailyCountersTest {
         TestClock clock = new TestClock("2026-11-12T23:59:00");
         DailyCounters counters = new DailyCounters(new File("inutilise.yml"), clock);
         UUID player = UUID.randomUUID();
-        counters.increment(player);
+        counters.tryTake(player, 5);
         assertEquals(1, counters.count(player));
 
         clock.advance(Duration.ofMinutes(2)); // 00:01 le lendemain, moins de 24 h plus tard
         assertEquals(0, counters.count(player));
-        counters.increment(player);
+        counters.tryTake(player, 5);
         assertEquals(1, counters.count(player));
     }
 
@@ -90,7 +92,7 @@ class DailyCountersTest {
         TestClock clock = new TestClock("2026-11-12T23:30:00");
         UUID player = UUID.randomUUID();
         DailyCounters before = new DailyCounters(file, clock);
-        before.increment(player);
+        before.tryTake(player, 5);
         before.save();
 
         clock.advance(Duration.ofHours(7)); // redémarrage à 06:30 le lendemain
@@ -106,5 +108,29 @@ class DailyCountersTest {
         DailyCounters counters = new DailyCounters(file, new TestClock("2026-11-12T10:00:00"));
         assertNotNull(counters.load());
         assertEquals(0, counters.count(UUID.randomUUID()));
+    }
+
+    @Test
+    void neverMoreThanTheLimitEvenAtTheSameTime() throws Exception {
+        DailyCounters counters = new DailyCounters(new File("inutilise.yml"), new TestClock("2026-11-12T10:00:00"));
+        UUID player = UUID.randomUUID();
+        AtomicInteger rewarded = new AtomicInteger();
+        Thread[] threads = new Thread[16];
+        for (int i = 0; i < threads.length; i++) {
+            threads[i] = new Thread(() -> {
+                for (int n = 0; n < 100; n++) {
+                    if (counters.tryTake(player, 5)) {
+                        rewarded.incrementAndGet();
+                    }
+                }
+            });
+            threads[i].start();
+        }
+        for (Thread thread : threads) {
+            thread.join();
+        }
+        assertEquals(5, rewarded.get());
+        assertEquals(5, counters.count(player));
+        assertFalse(counters.tryTake(player, 5));
     }
 }

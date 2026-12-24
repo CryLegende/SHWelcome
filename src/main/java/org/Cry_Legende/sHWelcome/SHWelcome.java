@@ -189,7 +189,10 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
         String name = player.getName();
 
         Bukkit.getScheduler().scheduleSyncDelayedTask(this, () -> {
-            announce(name, uuid, System.currentTimeMillis());
+            // reparti aussitôt : personne à accueillir
+            if (Bukkit.getPlayer(uuid) != null) {
+                announce(name, uuid, System.currentTimeMillis());
+            }
         }, Math.max(0L, getConfig().getLong("announce_delay_ticks")));
     }
 
@@ -328,39 +331,28 @@ public class SHWelcome extends JavaPlugin implements Listener, TabCompleter {
             return;
         }
 
-        if (entry.welcomers.contains(player.getUniqueId())) {
+        if (!entry.welcomers.add(player.getUniqueId())) {
             player.sendMessage(color(message("already_welcomed")));
             return;
         }
 
-        // Vérification de la limite journalière (remise à zéro à minuit)
-        if (counters.count(player.getUniqueId()) >= getConfig().getInt("daily_limit")) {
-            player.sendMessage(color(message("daily_limit_reached")
-                .replace("%limit%", String.valueOf(getConfig().getInt("daily_limit")))));
-            // Même si la récompense n'est pas donnée, on marque que le joueur a effectué son accueil
-            entry.welcomers.add(player.getUniqueId());
-
-            // Envoi du message de bienvenue
-            Player newPlayer = Bukkit.getPlayer(entry.playerName);
-            if (newPlayer != null && newPlayer.isOnline()) {
-                greet(player, newPlayer.getName());
-            }
-            return;
-        }
-
-        // Si la limite n'est pas atteinte, on poursuit normalement
-        entry.welcomers.add(player.getUniqueId());
-        counters.increment(player.getUniqueId());
-        if (isEnabled()) {
+        // Au-delà de la limite du jour (remise à zéro à minuit), la bienvenue part sans récompense
+        int limit = getConfig().getInt("daily_limit");
+        boolean rewarded = counters.tryTake(player.getUniqueId(), limit);
+        if (rewarded) {
             Bukkit.getScheduler().runTaskAsynchronously(this, this::saveCounters);
+        } else {
+            player.sendMessage(color(message("daily_limit_reached").replace("%limit%", String.valueOf(limit))));
         }
 
-        Player newPlayer = Bukkit.getPlayer(entry.playerName);
-        if (newPlayer != null && newPlayer.isOnline()) {
+        // par son UUID : une recherche par pseudo trouverait un autre joueur au pseudo proche quand il est reparti
+        Player newPlayer = Bukkit.getPlayer(entry.uuid);
+        if (newPlayer != null) {
             greet(player, newPlayer.getName());
         }
-
-        reward(player, entry.playerName);
+        if (rewarded) {
+            reward(player, entry.playerName);
+        }
     }
 
     /** Pseudo tapé après /b, sans guillemets ni barres obliques inverses. */

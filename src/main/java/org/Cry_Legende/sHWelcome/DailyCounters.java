@@ -28,6 +28,8 @@ final class DailyCounters {
     private final Clock clock;
     private final Map<UUID, Integer> counts = new HashMap<>();
     private LocalDate day;
+    // Une écriture à la fois, la plus récente en dernier
+    private final Object writing = new Object();
 
     DailyCounters(File file, Clock clock) {
         this.file = file;
@@ -41,10 +43,13 @@ final class DailyCounters {
         return counts.getOrDefault(player, 0);
     }
 
-    /** Compte une bienvenue récompensée de plus aujourd'hui pour ce joueur. */
-    synchronized void increment(UUID player) {
-        rollOver();
+    /** Compte une bienvenue récompensée de plus aujourd'hui, si ce joueur n'a pas atteint la limite. Faux s'il l'a atteinte. */
+    synchronized boolean tryTake(UUID player, int limit) {
+        if (count(player) >= limit) {
+            return false;
+        }
         counts.merge(player, 1, Integer::sum);
+        return true;
     }
 
     /** Nouveau jour : les compteurs de la veille ne servent plus. */
@@ -98,18 +103,25 @@ final class DailyCounters {
         return null;
     }
 
-    /** Écrit les compteurs du jour : fichier temporaire puis renommage, un arrêt brutal ne laisse jamais un fichier coupé. */
-    synchronized void save() throws IOException {
-        rollOver();
-        YamlConfiguration yaml = new YamlConfiguration();
-        yaml.options().setHeader(List.of("Bienvenues récompensées par joueur depuis minuit. Géré par SHWelcome, ne pas modifier à la main."));
-        yaml.set("jour", day.toString());
-        for (Map.Entry<UUID, Integer> entry : counts.entrySet()) {
-            yaml.set("accueils." + entry.getKey(), entry.getValue());
+    /**
+     * Écrit les compteurs du jour : fichier temporaire puis renommage, un arrêt brutal ne laisse jamais un fichier coupé. Le disque ne
+     * fait attendre personne : seule la copie des compteurs prend leur verrou.
+     */
+    void save() throws IOException {
+        synchronized (writing) {
+            YamlConfiguration yaml = new YamlConfiguration();
+            yaml.options().setHeader(List.of("Bienvenues récompensées par joueur depuis minuit. Géré par SHWelcome, ne pas modifier à la main."));
+            synchronized (this) {
+                rollOver();
+                yaml.set("jour", day.toString());
+                for (Map.Entry<UUID, Integer> entry : counts.entrySet()) {
+                    yaml.set("accueils." + entry.getKey(), entry.getValue());
+                }
+            }
+            Path target = file.toPath();
+            Path temp = target.resolveSibling(file.getName() + ".tmp");
+            Files.writeString(temp, yaml.saveToString(), StandardCharsets.UTF_8);
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         }
-        Path target = file.toPath();
-        Path temp = target.resolveSibling(file.getName() + ".tmp");
-        Files.writeString(temp, yaml.saveToString(), StandardCharsets.UTF_8);
-        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 }
